@@ -1,18 +1,39 @@
 ﻿{
   "gsc1": [
     "at - :flag_at: JJ - Back to forgetting",
-    "mt - :flag_mt: Ditonellapiaga - Che fastidio!",
-    "ua - :flag_ua: The Hardkiss - Маяк",
+    "bg - :flag_bg: Kamelia - Луда по тебе"
     "dk - :flag_dk: Sissal - Infinity",
     "it - :flag_it: Andrea Bocelli - Con te partirò",
-    "se - :flag_se: Smash into Pieces - Wake up",
+    "jp - :flag_jp: Sawano Hiroyuki & mizuki - aLIEz",
+    "lv - :flag_lv: IC3P3AK - Плак-Плак",
+    "mt - :flag_mt: Ditonellapiaga - Che fastidio!",
     "mc - :flag_mc: Barbara Pravi - Saute",
     "sk - :flag_sk: Adam Ďurica & Peter Lipa - Chcel by som vedieť",
-    "gb - :flag_gb: The Stupendium - The fine print",
-    "jp - :flag_jp: Sawano Hiroyuki & mizuki - aLIEz",
-    "us - :flag_us: Limp Bizkit - Shark attack",
-    "lv - :flag_lv: IC3P3AK - Плак-Плак",
     "kr - :flag_kr: Yena - Catch catch",
-    "bg - :flag_bg: Kamelia - Луда по тебе"
-  ]
+    "se - :flag_se: Smash into Pieces - Wake up",
+    "ua - :flag_ua: The Hardkiss - Маяк",
+    "gb - :flag_gb: The Stupendium - The fine print",
+    "us - :flag_us: Limp Bizkit - Shark attack",
+  ],
+   "gsc2": [
+    "am - :flag_am: Garik Sona - Esor urbat e",
+    "at - :flag_at: LUM!X & Jordan Rys - Fireflies",
+    "bg - :flag_bg: Mona - Сила",
+    "fi - :flag_fi: KAJ - Pa to ta na kako?",
+    "hk - :flag_hk: gareth.t - 玻璃",
+    "hu - :flag_hu: Sisi & Hundred sins - Anya mondd meg",
+    "is - :flag_is: Hatari - X",
+    "it - :flag_it: Annalisa - Maschio",
+    "jp - :flag_jp: Saki Fujita & Roji - Prism",
+    "mt - :flag_mt: The Kolors - Italodisco",
+    "mx - :flag_mx: Natanael Cano & Dan Sanchez - Como es arribo es abajo",
+    "mc - :flag_mc: Vanille - Suivre le soleil",
+    "pt - :flag_pt: Gusttavo Lima - Balada",
+    "ro - :flag_ro: Bogdan DLP - Cine n-a gresit vreodata",
+    "sk - :flag_sk: TWiiNS - Anjel môj",
+    "kr - :flag_kr: Cortis - GO",
+    "se - :flag_se: Yohio - Heartbreak hotel",
+    "ua - :flag_ua: GO_A - Жальменіна",
+    "gb - :flag_gb: Calva Louise - Over the threshold",
+   ]
 }
