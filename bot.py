@@ -115,4 +115,4 @@ async def global_cmd(ctx, categoria: str):
     await ctx.send(risultato)
 
 # INSERISCI QUI IL TUO TOKEN
-bot.run(os.getenv(DISCORD_TOKEN))
+bot.run(os.getenv("DISCORD_TOKEN"))
