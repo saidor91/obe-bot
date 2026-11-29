@@ -30,7 +30,7 @@ ESC_POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1]
 
 def load_json(filename):
     if os.path.exists(filename):
-        with open(filename, "r", encoding="utf-8") as f:
+        with open(filename, "r", encoding="utf-8-sig") as f:
             return json.load(f)
     return {}
 
