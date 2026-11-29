@@ -1,7 +1,7 @@
 ﻿{
   "gsc1": [
     "at - :flag_at: JJ - Back to forgetting",
-    "bg - :flag_bg: Kamelia - Луда по тебе"
+    "bg - :flag_bg: Kamelia - Луда по тебе",
     "dk - :flag_dk: Sissal - Infinity",
     "it - :flag_it: Andrea Bocelli - Con te partirò",
     "jp - :flag_jp: Sawano Hiroyuki & mizuki - aLIEz",
@@ -13,7 +13,7 @@
     "se - :flag_se: Smash into Pieces - Wake up",
     "ua - :flag_ua: The Hardkiss - Маяк",
     "gb - :flag_gb: The Stupendium - The fine print",
-    "us - :flag_us: Limp Bizkit - Shark attack",
+    "us - :flag_us: Limp Bizkit - Shark attack"
   ],
    "gsc2": [
     "am - :flag_am: Garik Sona - Esor urbat e",
@@ -34,6 +34,6 @@
     "kr - :flag_kr: Cortis - GO",
     "se - :flag_se: Yohio - Heartbreak hotel",
     "ua - :flag_ua: GO_A - Жальменіна",
-    "gb - :flag_gb: Calva Louise - Over the threshold",
+    "gb - :flag_gb: Calva Louise - Over the threshold"
    ]
 }
