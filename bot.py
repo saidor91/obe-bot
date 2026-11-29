@@ -56,7 +56,7 @@ async def codes(ctx, category: str = None):
         await ctx.send("❌ Category not found! Use `!codes` to see the exact names.")
         return
 
-    songs = data[category] # Lista con stringhe tipo "AT - Austria"
+    songs = data[category]
     text = f"🎶 **Participants for `{category}` ({len(songs)} total):**\n"
     for i, song in enumerate(songs, start=1):
         text += f"**{i}.** {song}\n"
@@ -79,11 +79,9 @@ async def submit(ctx, category: str, *codes_list: str):
     songs = data[category]
     total_songs = len(songs)
     
-    # Mappa le prime 2 lettere all'indice della lista
     code_to_index = {song[:2].lower(): idx for idx, song in enumerate(songs)}
     clean_codes = [c.lower() for c in codes_list]
     
-    # CONTROLLO OBBLIGATORIO: l'utente deve inserire TUTTI i paesi della categoria
     if len(clean_codes) != total_songs:
         await ctx.send(f"⚠️ You must include **all {total_songs} countries** in your ranking! You entered {len(clean_codes)} codes. Use `!codes {category}` to see the complete list.")
         return
@@ -97,10 +95,8 @@ async def submit(ctx, category: str, *codes_list: str):
         await ctx.send(f"⚠️ Invalid code(s): `{', '.join(invalid_codes)}`. Use `!codes {category}` to check valid codes.")
         return
 
-    # Converte i codici in numeri interni ordinati
     numbers = [code_to_index[c] + 1 for c in clean_codes]
 
-    # Salva i voti
     votes = load_json("votes.json")
     if category not in votes:
         votes[category] = {}
@@ -109,23 +105,17 @@ async def submit(ctx, category: str, *codes_list: str):
     votes[category][user_id] = numbers
     save_json("votes.json", votes)
 
-    # Conferma visiva all'utente (mostra i punti solo per la top 10)
     summary = f"✅ **Complete ranking saved for {ctx.author.display_name} in `{category}`:**\n"
     for pos, num in enumerate(numbers):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
-        if points > 0:
-            summary += f"`{points} pts` - {songs[num - 1]}\n"
-        else:
-            summary += f"`0 pts` - {songs[num - 1]}\n"
-        
-        # Evita di superare il limite di caratteri di Discord nel messaggio di conferma
+        summary += f"`{points} pts` - {songs[num - 1]}\n"
         if len(summary) > 1900:
             summary += "\n*(...list truncated in display, but fully saved!)*"
             break
     
     await ctx.send(summary)
 
-# 3. COMANDO PER VEDERE LA CLASSIFICA GLOBALE (!global)
+# 3. COMANDO PER VEDERE LA CLASSIFICA GLOBALE (!global / !top)
 @bot.command(name="global", aliases=["top"])
 async def global_cmd(ctx, category: str):
     data = load_json("data.json")
@@ -142,14 +132,12 @@ async def global_cmd(ctx, category: str):
     songs = data[category]
     scores = {song: 0 for song in songs}
 
-    # Calcola i punti assegnando ESC_POINTS solo alle prime 10 posizioni di ogni utente
     for user_votes in votes[category].values():
         for pos, num in enumerate(user_votes):
             if pos < len(ESC_POINTS):
                 voted_song = songs[num - 1]
                 scores[voted_song] += ESC_POINTS[pos]
 
-    # Ordina dal punteggio più alto al più basso
     sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
 
     result = f"🏆 **Global Leaderboard - `{category}`** ({len(votes[category])} voters):\n"
@@ -160,6 +148,123 @@ async def global_cmd(ctx, category: str):
             break
 
     await ctx.send(result)
+
+# 4. COMANDO: LISTA DEI VINCITORI DI OGNI EDIZIONE (!winners)
+@bot.command(name="winners")
+async def winners(ctx):
+    data = load_json("data.json")
+    votes = load_json("votes.json")
+
+    if not data:
+        await ctx.send("📭 No categories available.")
+        return
+
+    text = "👑 **Eurovision Winners by Edition:**\n"
+    found_winner = False
+
+    for category, songs in data.items():
+        if category in votes and votes[category]:
+            scores = {song: 0 for song in songs}
+            for user_votes in votes[category].values():
+                for pos, num in enumerate(user_votes):
+                    if pos < len(ESC_POINTS):
+                        scores[songs[num - 1]] += ESC_POINTS[pos]
+            
+            sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+            if sorted_ranking:
+                winner_song, winner_pts = sorted_ranking[0]
+                text += f"• **{category.upper()}**: {winner_song} (**{winner_pts} pts**)\n"
+                found_winner = True
+        else:
+            text += f"• **{category.upper()}**: *No votes yet*\n"
+
+    if not found_winner and not any(cat in votes for cat in data):
+        text = "📭 No votes have been cast in any category yet."
+
+    await ctx.send(text)
+
+# 5. COMANDO: MOSTRA LA PROPRIA CLASSIFICA PERSONALE (!view)
+@bot.command(name="view")
+async def view_edition(ctx, category: str):
+    data = load_json("data.json")
+    votes = load_json("votes.json")
+    category = category.lower()
+
+    if category not in data:
+        await ctx.send("❌ Category not found! Use `!codes` to see available ones.")
+        return
+
+    if category not in votes or str(ctx.author.id) not in votes[category]:
+        await ctx.send(f"📭 You haven't submitted a ranking for `{category}` yet! Use `!submit` to create one.")
+        return
+
+    songs = data[category]
+    user_numbers = votes[category][str(ctx.author.id)]
+
+    summary = f"📋 **Your current ranking for `{category}`:**\n"
+    for pos, num in enumerate(user_numbers):
+        points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
+        summary += f"`{points} pts` - {songs[num - 1]}\n"
+        
+        if len(summary) > 1900:
+            summary += "\n*(...list truncated)*"
+            break
+
+    await ctx.send(summary)
+
+# 6. COMANDO: DETTAGLI DI UNA CANZONE SPECIFICA (!entry)
+@bot.command(name="entry")
+async def entry_details(ctx, category: str, country_code: str):
+    data = load_json("data.json")
+    votes = load_json("votes.json")
+    category = category.lower()
+    country_code = country_code.lower()
+
+    if category not in data:
+        await ctx.send("❌ Category not found!")
+        return
+
+    songs = data[category]
+    
+    target_song = None
+    for song in songs:
+        if song[:2].lower() == country_code:
+            target_song = song
+            break
+
+    if not target_song:
+        await ctx.send(f"❌ Country code `{country_code.upper()}` not found in `{category}`. Use `!codes {category}` to check valid codes.")
+        return
+
+    if category not in votes or not votes[category]:
+        await ctx.send(f"📭 No votes have been cast for `{category}` yet, so no statistics are available for `{target_song}`.")
+        return
+
+    total_points = 0
+    all_positions = []
+
+    for user_votes in votes[category].values():
+        for pos, num in enumerate(user_votes):
+            voted_song = songs[num - 1]
+            if voted_song == target_song:
+                all_positions.append(pos + 1)
+                if pos < len(ESC_POINTS):
+                    total_points += ESC_POINTS[pos]
+
+    if not all_positions:
+        await ctx.send(f"ℹ️ `{target_song}` has not received any ranking data yet.")
+        return
+
+    avg_position = sum(all_positions) / len(all_positions)
+
+    response = (
+        f"📊 **Statistics for `{target_song}` in `{category}`:**\n"
+        f"• **Total ESC Points:** {total_points} pts\n"
+        f"• **Average Position:** {avg_position:.2f}° place\n"
+        f"• **Times Ranked:** {len(all_positions)} users"
+    )
+
+    await ctx.send(response)
 
 # INSERISCI QUI IL TUO TOKEN
 bot.run(os.getenv("DISCORD_TOKEN"))
