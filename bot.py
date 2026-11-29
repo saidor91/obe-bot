@@ -4,6 +4,7 @@ import json
 import os
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
+from pymongo import MongoClient
 
 # Mini server web per soddisfare i requisiti di Render
 class HealthCheckHandler(BaseHTTPRequestHandler):
@@ -25,6 +26,12 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix="!", intents=intents)
 
+# Connessione a MongoDB Atlas tramite variabile d'ambiente
+MONGO_URI = os.getenv("MONGO_URI")
+client = MongoClient(MONGO_URI)
+db = client["globalvision_db"]
+votes_collection = db["votes"]
+
 # Punti Globalvision standard per la top 10
 ESC_POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1]
 
@@ -34,13 +41,16 @@ def load_json(filename):
             return json.load(f)
     return {}
 
-def save_json(filename, data):
-    with open(filename, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=4, ensure_ascii=False)
-
 @bot.event
 async def on_ready():
     print(f"Bot online as {bot.user}!")
+
+# Funzione di supporto per recuperare i voti da MongoDB
+def get_votes_for_category(category):
+    doc = votes_collection.find_one({"category": category})
+    if doc and "votes" in doc:
+        return doc["votes"]
+    return {}
 
 # 1. COMANDO PER VEDERE LE CATEGORIE E I CODICI (!codes)
 @bot.command(name="codes")
@@ -96,14 +106,14 @@ async def submit(ctx, category: str, *codes_list: str):
         return
 
     numbers = [code_to_index[c] + 1 for c in clean_codes]
-
-    votes = load_json("votes.json")
-    if category not in votes:
-        votes[category] = {}
-    
     user_id = str(ctx.author.id)
-    votes[category][user_id] = numbers
-    save_json("votes.json", votes)
+
+    # Salvataggio persistente su MongoDB
+    votes_collection.update_one(
+        {"category": category},
+        {"$set": {f"votes.{user_id}": numbers}},
+        upsert=True
+    )
 
     summary = f"✅ **Complete ranking saved for {ctx.author.display_name} in `{category}`:**\n"
     for pos, num in enumerate(numbers):
@@ -119,20 +129,21 @@ async def submit(ctx, category: str, *codes_list: str):
 @bot.command(name="global", aliases=["top"])
 async def global_cmd(ctx, category: str):
     data = load_json("data.json")
-    votes = load_json("votes.json")
     category = category.lower()
 
     if category not in data:
         await ctx.send("❌ Category not found!")
         return
-    if category not in votes or not votes[category]:
+
+    category_votes = get_votes_for_category(category)
+    if not category_votes:
         await ctx.send(f"📭 No one has voted for `{category}` yet.")
         return
 
     songs = data[category]
     scores = {song: 0 for song in songs}
 
-    for user_votes in votes[category].values():
+    for user_votes in category_votes.values():
         for pos, num in enumerate(user_votes):
             if pos < len(ESC_POINTS):
                 voted_song = songs[num - 1]
@@ -140,7 +151,7 @@ async def global_cmd(ctx, category: str):
 
     sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
 
-    result = f"🏆 **Global Leaderboard - `{category}`** ({len(votes[category])} voters):\n"
+    result = f"🏆 **Global Leaderboard - `{category}`** ({len(category_votes)} voters):\n"
     for pos, (song, points) in enumerate(sorted_ranking, start=1):
         result += f"**{pos}.** {song} — **{points} pts**\n"
         if len(result) > 1900:
@@ -153,8 +164,6 @@ async def global_cmd(ctx, category: str):
 @bot.command(name="winners")
 async def winners(ctx):
     data = load_json("data.json")
-    votes = load_json("votes.json")
-
     if not data:
         await ctx.send("📭 No categories available.")
         return
@@ -163,9 +172,10 @@ async def winners(ctx):
     found_winner = False
 
     for category, songs in data.items():
-        if category in votes and votes[category]:
+        category_votes = get_votes_for_category(category)
+        if category_votes:
             scores = {song: 0 for song in songs}
-            for user_votes in votes[category].values():
+            for user_votes in category_votes.values():
                 for pos, num in enumerate(user_votes):
                     if pos < len(ESC_POINTS):
                         scores[songs[num - 1]] += ESC_POINTS[pos]
@@ -178,7 +188,7 @@ async def winners(ctx):
         else:
             text += f"• **{category.upper()}**: *No votes yet*\n"
 
-    if not found_winner and not any(cat in votes for cat in data):
+    if not found_winner:
         text = "📭 No votes have been cast in any category yet."
 
     await ctx.send(text)
@@ -187,19 +197,21 @@ async def winners(ctx):
 @bot.command(name="view")
 async def view_edition(ctx, category: str):
     data = load_json("data.json")
-    votes = load_json("votes.json")
     category = category.lower()
 
     if category not in data:
         await ctx.send("❌ Category not found! Use `!codes` to see available ones.")
         return
 
-    if category not in votes or str(ctx.author.id) not in votes[category]:
+    category_votes = get_votes_for_category(category)
+    user_id = str(ctx.author.id)
+
+    if not category_votes or user_id not in category_votes:
         await ctx.send(f"📭 You haven't submitted a ranking for `{category}` yet! Use `!submit` to create one.")
         return
 
     songs = data[category]
-    user_numbers = votes[category][str(ctx.author.id)]
+    user_numbers = category_votes[user_id]
 
     summary = f"📋 **Your current ranking for `{category}`:**\n"
     for pos, num in enumerate(user_numbers):
@@ -216,7 +228,6 @@ async def view_edition(ctx, category: str):
 @bot.command(name="entry")
 async def entry_details(ctx, category: str, country_code: str):
     data = load_json("data.json")
-    votes = load_json("votes.json")
     category = category.lower()
     country_code = country_code.lower()
 
@@ -236,14 +247,15 @@ async def entry_details(ctx, category: str, country_code: str):
         await ctx.send(f"❌ Country code `{country_code.upper()}` not found in `{category}`. Use `!codes {category}` to check valid codes.")
         return
 
-    if category not in votes or not votes[category]:
+    category_votes = get_votes_for_category(category)
+    if not category_votes:
         await ctx.send(f"📭 No votes have been cast for `{category}` yet, so no statistics are available for `{target_song}`.")
         return
 
     total_points = 0
     all_positions = []
 
-    for user_votes in votes[category].values():
+    for user_votes in category_votes.values():
         for pos, num in enumerate(user_votes):
             voted_song = songs[num - 1]
             if voted_song == target_song:
