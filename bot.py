@@ -98,6 +98,60 @@ async def codes(ctx, edition: str = None, stage: str = "final"):
     
     await ctx.send(text)
 
+# COMANDO !codes gsc4 (Mostra tutti i partecipanti unici di tutte le serate)
+@bot.command(name="codes")
+async def codes(ctx, edition: str = None, stage: str = None):
+    data = load_json("data.json")
+    if not edition:
+        cats = ", ".join(data.keys())
+        await ctx.send(f"📋 **Available editions:** `{cats}`\nUse `!codes edition_name` (es. `!codes gsc4`) o specifica la serata (es. `!codes gsc4 sf1`).")
+        return
+
+    edition = edition.lower()
+    if edition not in data:
+        await ctx.send("❌ Edition not found!")
+        return
+
+    ed_data = data[edition]
+    
+    # Se l'utente ha specificato anche la serata (es. !codes gsc4 sf1)
+    if stage:
+        stage = stage.lower()
+        if isinstance(ed_data, dict):
+            if stage not in ed_data:
+                stages = ", ".join(ed_data.keys())
+                await ctx.send(f"❌ Stage not found! Available stages for `{edition}`: `{stages}`.")
+                return
+            songs = ed_data[stage]
+            key_name = f"{edition}_{stage}"
+        else:
+            songs = ed_data
+            key_name = edition
+    else:
+        # Se l'utente digita solo !codes gsc4, uniamo tutte le liste (sf1, sf2, final) ed eliminiamo i doppioni
+        if isinstance(ed_data, dict):
+            unique_songs = []
+            seen = set()
+            for s_list in ed_data.values():
+                for song in s_list:
+                    if song not in seen:
+                        seen.add(song)
+                        unique_songs.append(song)
+            songs = unique_songs
+            key_name = f"{edition} (All Participants)"
+        else:
+            songs = ed_data
+            key_name = edition
+
+    text = f"🎶 **Participants for `{key_name}` ({len(songs)} total):**\n"
+    for i, song in enumerate(songs, start=1):
+        text += f"**{i}.** {song}\n"
+        if len(text) > 1900:
+            text += "\n*(...and many more!)*"
+            break
+    
+    await ctx.send(text)
+
 # 2. COMANDO !submit
 @bot.command(name="submit")
 async def submit(ctx, edition: str, stage: str, *codes_list: str):
