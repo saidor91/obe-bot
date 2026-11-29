@@ -25,7 +25,7 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix="!", intents=intents)
 
-# Punti Eurovision standard per la top 10
+# Punti Globalvision standard per la top 10
 ESC_POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1]
 
 def load_json(filename):
@@ -159,7 +159,7 @@ async def winners(ctx):
         await ctx.send("📭 No categories available.")
         return
 
-    text = "👑 **Eurovision Winners by Edition:**\n"
+    text = "👑 **Globalvision Winners by Edition:**\n"
     found_winner = False
 
     for category, songs in data.items():
@@ -259,7 +259,7 @@ async def entry_details(ctx, category: str, country_code: str):
 
     response = (
         f"📊 **Statistics for `{target_song}` in `{category}`:**\n"
-        f"• **Total ESC Points:** {total_points} pts\n"
+        f"• **Total Globalvision Points:** {total_points} pts\n"
         f"• **Average Position:** {avg_position:.2f}° place\n"
         f"• **Times Ranked:** {len(all_positions)} users"
     )
