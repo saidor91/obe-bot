@@ -1,18 +1,18 @@
 ﻿{
   "gsc1": [
-    ":flag_at: JJ - Back to forgetting",
-    ":flag_mt: Ditonellapiaga - Che fastidio!",
-    ":flag_ua: The Hardkiss - Маяк",
-    ":flag_dk: Sissal - Infinity",
-    ":flag_it: Andrea Bocelli - Con te partirò",
-    ":flag_se: Smash into Pieces - Wake up",
-    ":flag_mc: Barbara Pravi - Saute",
-    ":flag_sk: Adam Ďurica & Peter Lipa - Chcel by som vedieť",
-    ":flag_gb: The Stupendium - The fine print",
-    ":flag_jp: Sawano Hiroyuki & mizuki - aLIEz",
-    ":flag_us: Limp Bizkit - Shark attack",
-    ":flag_lv: IC3P3AK - Плак-Плак",
-    ":flag_kr: Yena - Catch catch",
-    ":flag_bg: Kamelia - Луда по тебе"
+    "at - :flag_at: JJ - Back to forgetting",
+    "mt - :flag_mt: Ditonellapiaga - Che fastidio!",
+    "ua - :flag_ua: The Hardkiss - Маяк",
+    "dk - :flag_dk: Sissal - Infinity",
+    "it - :flag_it: Andrea Bocelli - Con te partirò",
+    "se - :flag_se: Smash into Pieces - Wake up",
+    "mc - :flag_mc: Barbara Pravi - Saute",
+    "sk - :flag_sk: Adam Ďurica & Peter Lipa - Chcel by som vedieť",
+    "gb - :flag_gb: The Stupendium - The fine print",
+    "jp - :flag_jp: Sawano Hiroyuki & mizuki - aLIEz",
+    "us - :flag_us: Limp Bizkit - Shark attack",
+    "lv - :flag_lv: IC3P3AK - Плак-Плак",
+    "kr - :flag_kr: Yena - Catch catch",
+    "bg - :flag_bg: Kamelia - Луда по тебе"
   ]
 }
