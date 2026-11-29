@@ -6,7 +6,7 @@ import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pymongo import MongoClient
 
-# Mini server web per soddisfare i requisiti di Render
+# Mini server web per soddisfare i requisiti di Render (mantiene il bot attivo)
 class HealthCheckHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
@@ -278,5 +278,5 @@ async def entry_details(ctx, category: str, country_code: str):
 
     await ctx.send(response)
 
-# INSERISCI QUI IL TUO TOKEN
+# Avvio del bot con il token dalle variabili d'ambiente
 bot.run(os.getenv("DISCORD_TOKEN"))
