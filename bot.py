@@ -56,10 +56,10 @@ async def codes(ctx, category: str = None):
         await ctx.send("❌ Category not found! Use `!codes` to see the exact names.")
         return
 
-    songs = data[category] # Ora è un dizionario {codice: nome}
+    songs = data[category] # Lista con stringhe tipo "AT - Austria"
     text = f"🎶 **Participants for `{category}` ({len(songs)} total):**\n"
-    for i, (code, name) in enumerate(songs.items(), start=1):
-        text += f"**{i}.** `{code.upper()}` — {name}\n"
+    for i, song in enumerate(songs, start=1):
+        text += f"**{i}.** {song}\n"
         if len(text) > 1900:
             text += "\n*(...and many more!)*"
             break
@@ -76,7 +76,10 @@ async def submit(ctx, category: str, *codes_list: str):
         await ctx.send("❌ Category not found! Use `!codes` to see available ones.")
         return
 
-    songs = data[category] # Dizionario {codice: nome}
+    songs = data[category]
+    
+    # Mappa le prime 2 lettere all'indice della lista (es. "at" -> 0)
+    code_to_index = {song[:2].lower(): idx for idx, song in enumerate(songs)}
     clean_codes = [c.lower() for c in codes_list]
     
     max_votes = len(songs)
@@ -88,25 +91,28 @@ async def submit(ctx, category: str, *codes_list: str):
         await ctx.send("⚠️ You cannot vote for the same country multiple times!")
         return
     
-    invalid_codes = [c for c in clean_codes if c not in songs]
+    invalid_codes = [c for c in clean_codes if c not in code_to_index]
     if invalid_codes:
         await ctx.send(f"⚠️ Invalid code(s): `{', '.join(invalid_codes)}`. Use `!codes {category}` to check valid codes.")
         return
 
-    # Salva direttamente i codici scelti dall'utente
+    # Converte i codici in numeri interni
+    numbers = [code_to_index[c] + 1 for c in clean_codes]
+
+    # Salva i voti
     votes = load_json("votes.json")
     if category not in votes:
         votes[category] = {}
     
     user_id = str(ctx.author.id)
-    votes[category][user_id] = clean_codes
+    votes[category][user_id] = numbers
     save_json("votes.json", votes)
 
     # Conferma visiva all'utente
     summary = f"✅ **Ranking saved for {ctx.author.display_name} in `{category}`:**\n"
-    for pos, code in enumerate(clean_codes):
+    for pos, num in enumerate(numbers):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
-        summary += f"`{points} pts` - **{code.upper()}** ({songs[code]})\n"
+        summary += f"`{points} pts` - {songs[num - 1]}\n"
     
     await ctx.send(summary)
 
@@ -124,21 +130,22 @@ async def global_cmd(ctx, category: str):
         await ctx.send(f"📭 No one has voted for `{category}` yet.")
         return
 
-    songs = data[category] # Dizionario {codice: nome}
-    scores = {code: 0 for code in songs}
+    songs = data[category]
+    scores = {song: 0 for song in songs}
 
-    # Calcola i punti assegnando ESC_POINTS solo alle prime 10 posizioni di ogni utente
+    # Calcola i punti assegnando ESC_POINTS solo alle prime 10 posizioni
     for user_votes in votes[category].values():
-        for pos, code in enumerate(user_votes):
-            if pos < len(ESC_POINTS) and code in scores:
-                scores[code] += ESC_POINTS[pos]
+        for pos, num in enumerate(user_votes):
+            if pos < len(ESC_POINTS):
+                voted_song = songs[num - 1]
+                scores[voted_song] += ESC_POINTS[pos]
 
-    # Ordina dal punteggio più alto al più basso in base ai punti
+    # Ordina dal punteggio più alto al più basso
     sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
 
     result = f"🏆 **Global Leaderboard - `{category}`** ({len(votes[category])} voters):\n"
-    for pos, (code, points) in enumerate(sorted_ranking, start=1):
-        result += f"**{pos}.** `{code.upper()}` {songs[code]} — **{points} pts**\n"
+    for pos, (song, points) in enumerate(sorted_ranking, start=1):
+        result += f"**{pos}.** {song} — **{points} pts**\n"
         if len(result) > 1900:
             result += "\n*(...ranking truncated due to length)*"
             break
