@@ -46,18 +46,27 @@ async def on_ready():
     print(f"Bot online as {bot.user}!")
 
 # Funzione per estrarre la lista delle canzoni gestendo la struttura a serate
-def get_songs_for_edition_stage(data, edition, stage):
+def get_songs_for_edition_stage(data, edition, stage=None):
     edition = edition.lower()
-    stage = stage.lower()
     if edition not in data:
         return None
     
     ed_data = data[edition]
     if isinstance(ed_data, dict):
-        if stage in ed_data:
-            return ed_data[stage]
-        return None
-    elif isinstance(ed_data, list) and stage == "final":
+        if stage:
+            stage = stage.lower()
+            return ed_data.get(stage)
+        else:
+            # Se non viene specificata una serata, restituisce la lista unita e unica (es. per il submit generale o !codes)
+            unique_songs = []
+            seen = set()
+            for s_list in ed_data.values():
+                for song in s_list:
+                    if song not in seen:
+                        seen.add(song)
+                        unique_songs.append(song)
+            return unique_songs
+    elif isinstance(ed_data, list):
         return ed_data
     return None
 
@@ -67,7 +76,7 @@ def get_votes_for_key(key):
         return doc["votes"]
     return {}
 
-# 1. COMANDO PER VEDERE I CODICI (!codes)
+# 1. COMANDO PER VEDERE I CODICI (!codes gsc4 oppure !codes gsc4 sf1)
 @bot.command(name="codes")
 async def codes(ctx, edition: str = None, stage: str = None):
     data = load_json("data.json")
@@ -96,7 +105,6 @@ async def codes(ctx, edition: str = None, stage: str = None):
             songs = ed_data
             key_name = edition
     else:
-        # Se digiti solo !codes gsc4, unisce tutte le serate senza doppioni (inclusi NQ)
         if isinstance(ed_data, dict):
             unique_songs = []
             seen = set()
@@ -120,16 +128,34 @@ async def codes(ctx, edition: str = None, stage: str = None):
     
     await ctx.send(text)
 
-# 2. COMANDO PER INVIARE LA CLASSIFICA (!submit)
+# 2. COMANDO PER INVIARE LA CLASSIFICA (!submit gsc4 [codici] oppure !submit gsc4 sf1 [codici])
 @bot.command(name="submit")
-async def submit(ctx, edition: str, stage: str, *codes_list: str):
+async def submit(ctx, edition: str, *args):
     data = load_json("data.json")
     edition = edition.lower()
-    stage = stage.lower()
     
-    songs = get_songs_for_edition_stage(data, edition, stage)
+    if edition not in data:
+        await ctx.send(f"❌ Edition not found!")
+        return
+
+    ed_data = data[edition]
+    
+    # Controlla se il primo argomento dopo l'edizione è una serata valida (sf1, sf2, final)
+    possible_stages = list(ed_data.keys()) if isinstance(ed_data, dict) else []
+    
+    if args and possible_stages and args[0].lower() in possible_stages:
+        stage = args[0].lower()
+        codes_list = args[1:]
+        db_key = f"{edition}_{stage}"
+        songs = get_songs_for_edition_stage(data, edition, stage)
+    else:
+        stage = None
+        codes_list = args
+        db_key = edition  # Se non specifica la serata, usa l'edizione come chiave principale (o finale)
+        songs = get_songs_for_edition_stage(data, edition, None)
+
     if not songs:
-        await ctx.send(f"❌ Edition or stage not found! Check `!codes {edition}`.")
+        await ctx.send(f"❌ Invalid edition or stage configuration.")
         return
 
     total_songs = len(songs)
@@ -137,7 +163,7 @@ async def submit(ctx, edition: str, stage: str, *codes_list: str):
     clean_codes = [c.lower() for c in codes_list]
     
     if len(clean_codes) != total_songs:
-        await ctx.send(f"⚠️ You must include **all {total_songs} countries** for `{edition} {stage}`! You entered {len(clean_codes)}.")
+        await ctx.send(f"⚠️ You must include **all {total_songs} countries**! You entered {len(clean_codes)}.")
         return
         
     if len(set(clean_codes)) != len(clean_codes):
@@ -151,7 +177,6 @@ async def submit(ctx, edition: str, stage: str, *codes_list: str):
 
     numbers = [code_to_index[c] + 1 for c in clean_codes]
     user_id = str(ctx.author.id)
-    db_key = f"{edition}_{stage}"
 
     votes_collection.update_one(
         {"category": db_key},
@@ -169,19 +194,24 @@ async def submit(ctx, edition: str, stage: str, *codes_list: str):
     
     await ctx.send(summary)
 
-# 3. COMANDO PER LA CLASSIFICA GLOBALE (!global / !top)
+# 3. COMANDO PER LA CLASSIFICA GLOBALE (!global gsc4 oppure !global gsc4 sf1)
 @bot.command(name="global", aliases=["top"])
-async def global_cmd(ctx, edition: str, stage: str = "final"):
+async def global_cmd(ctx, edition: str, stage: str = None):
     data = load_json("data.json")
     edition = edition.lower()
-    stage = stage.lower()
+    
+    if stage:
+        stage = stage.lower()
+        db_key = f"{edition}_{stage}"
+        songs = get_songs_for_edition_stage(data, edition, stage)
+    else:
+        db_key = edition
+        songs = get_songs_for_edition_stage(data, edition, None)
 
-    songs = get_songs_for_edition_stage(data, edition, stage)
     if not songs:
         await ctx.send("❌ Edition or stage not found!")
         return
 
-    db_key = f"{edition}_{stage}"
     category_votes = get_votes_for_key(db_key)
     if not category_votes:
         await ctx.send(f"📭 No one has voted for `{db_key}` yet.")
@@ -218,23 +248,30 @@ async def winners(ctx):
 
     for edition, ed_data in data.items():
         if isinstance(ed_data, dict):
-            for stage, songs in ed_data.items():
-                db_key = f"{edition}_{stage}"
+            # Mostra i vincitori per ogni singola serata e per il generale se presente
+            all_keys = list(ed_data.keys()) + [None]
+            for stage in all_keys:
+                if stage:
+                    db_key = f"{edition}_{stage}"
+                    songs = get_songs_for_edition_stage(data, edition, stage)
+                else:
+                    db_key = edition
+                    songs = get_songs_for_edition_stage(data, edition, None)
+
                 category_votes = get_votes_for_key(db_key)
-                if category_votes:
+                if category_votes and songs:
                     scores = {song: 0 for song in songs}
                     for user_votes in category_votes.values():
                         for pos, num in enumerate(user_votes):
-                            if pos < len(ESC_POINTS):
+                            if pos < len(ESC_POINTS) and num <= len(songs):
                                 scores[songs[num - 1]] += ESC_POINTS[pos]
                     
                     sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
                     if sorted_ranking:
                         winner_song, winner_pts = sorted_ranking[0]
-                        text += f"• **{db_key.upper()}**: {winner_song} (**{winner_pts} pts**)\n"
+                        label = db_key.upper()
+                        text += f"• **{label}**: {winner_song} (**{winner_pts} pts**)\n"
                         found_winner = True
-                else:
-                    text += f"• **{edition.upper()} {stage.upper()}**: *No votes yet*\n"
         else:
             songs = ed_data
             category_votes = get_votes_for_key(edition)
@@ -242,7 +279,7 @@ async def winners(ctx):
                 scores = {song: 0 for song in songs}
                 for user_votes in category_votes.values():
                     for pos, num in enumerate(user_votes):
-                        if pos < len(ESC_POINTS):
+                        if pos < len(ESC_POINTS) and num <= len(songs):
                             scores[songs[num - 1]] += ESC_POINTS[pos]
                 
                 sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
@@ -250,27 +287,30 @@ async def winners(ctx):
                     winner_song, winner_pts = sorted_ranking[0]
                     text += f"• **{edition.upper()}**: {winner_song} (**{winner_pts} pts**)\n"
                     found_winner = True
-            else:
-                text += f"• **{edition.upper()}**: *No votes yet*\n"
 
     if not found_winner:
         text = "📭 No votes have been cast in any category yet."
 
     await ctx.send(text)
 
-# 5. COMANDO CLASSIFICA PERSONALE (!view)
+# 5. COMANDO CLASSIFICA PERSONALE (!view gsc4 oppure !view gsc4 sf1)
 @bot.command(name="view")
-async def view_edition(ctx, edition: str, stage: str = "final"):
+async def view_edition(ctx, edition: str, stage: str = None):
     data = load_json("data.json")
     edition = edition.lower()
-    stage = stage.lower()
 
-    songs = get_songs_for_edition_stage(data, edition, stage)
+    if stage:
+        stage = stage.lower()
+        db_key = f"{edition}_{stage}"
+        songs = get_songs_for_edition_stage(data, edition, stage)
+    else:
+        db_key = edition
+        songs = get_songs_for_edition_stage(data, edition, None)
+
     if not songs:
         await ctx.send("❌ Edition or stage not found!")
         return
 
-    db_key = f"{edition}_{stage}"
     category_votes = get_votes_for_key(db_key)
     user_id = str(ctx.author.id)
 
@@ -282,67 +322,13 @@ async def view_edition(ctx, edition: str, stage: str = "final"):
     summary = f"📋 **Your ranking for `{db_key}`:**\n"
     for pos, num in enumerate(user_numbers):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
-        summary += f"`{points} pts` - {songs[num - 1]}\n"
+        if num <= len(songs):
+            summary += f"`{points} pts` - {songs[num - 1]}\n"
         if len(summary) > 1900:
             summary += "\n*(...truncated)*"
             break
 
     await ctx.send(summary)
-
-# 6. COMANDO DETTAGLI CANZONE (!entry)
-@bot.command(name="entry")
-async def entry_details(ctx, edition: str, stage: str, country_code: str):
-    data = load_json("data.json")
-    edition = edition.lower()
-    stage = stage.lower()
-    country_code = country_code.lower()
-
-    songs = get_songs_for_edition_stage(data, edition, stage)
-    if not songs:
-        await ctx.send("❌ Edition or stage not found!")
-        return
-    
-    target_song = None
-    for song in songs:
-        if song[:2].lower() == country_code:
-            target_song = song
-            break
-
-    if not target_song:
-        await ctx.send(f"❌ Country code `{country_code.upper()}` not found.")
-        return
-
-    db_key = f"{edition}_{stage}"
-    category_votes = get_votes_for_key(db_key)
-    if not category_votes:
-        await ctx.send(f"📭 No votes cast for `{db_key}` yet.")
-        return
-
-    total_points = 0
-    all_positions = []
-
-    for user_votes in category_votes.values():
-        for pos, num in enumerate(user_votes):
-            voted_song = songs[num - 1]
-            if voted_song == target_song:
-                all_positions.append(pos + 1)
-                if pos < len(ESC_POINTS):
-                    total_points += ESC_POINTS[pos]
-
-    if not all_positions:
-        await ctx.send(f"ℹ️ `{target_song}` has not received any ranking data yet.")
-        return
-
-    avg_position = sum(all_positions) / len(all_positions)
-
-    response = (
-        f"📊 **Statistics for `{target_song}` in `{db_key}`:**\n"
-        f"• **Total Points:** {total_points} pts\n"
-        f"• **Average Position:** {avg_position:.2f}° place\n"
-        f"• **Times Ranked:** {len(all_positions)} users"
-    )
-
-    await ctx.send(response)
 
 # Avvio del bot
 bot.run(os.getenv("DISCORD_TOKEN"))
