@@ -55,5 +55,21 @@
     "sk - :flag_sk: Hrdza - Košieločka",
     "se - :flag_se: Markoolio - Åka pendeltåg",
     "ua - :flag_ua: Jerry Heil - Dark disco"
-   ]
+  ],
+   "gsc4": {
+    "sf1": [
+      "ca - :flag_ca: Michael Buble - Home",
+      "ee - :flag_ee: Metsatöll - Vaid vaprust",
+      "fi - :flag_fi: Haloo Helsinki! - Beibi",
+      "ht - :flag_ht: Wyclef Jean, Akon, Lil Wayne & Niia - Sweetest girl",
+      "hu - :flag_hu: Follow The Flow - Tél",
+      "is - :flag_is: Bashar Murad - Wild west",
+      "it - :flag_it: Mahmood - Tuta gold",
+      "jp - :flag_jp: Ado - RuLe",
+      "lt - :flag_lt: Justinas Jarutis & Rokas Kan - Skambinau bažnyčiai",
+      "sk - :flag_sk: Papyllon - Crazy for you",
+      "se - :flag_se: Smash into Pieces - Six feet under",
+      "ua - :flag_ua: FIÏNKA - Афини"
+    ]
+  }
 }
