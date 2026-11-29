@@ -5,7 +5,7 @@ import os
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 
-# Mini web server to satisfy Render requirements
+# Mini server web per soddisfare i requisiti di Render
 class HealthCheckHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
@@ -17,7 +17,7 @@ def run_server():
     server = HTTPServer(("0.0.0.0", port), HealthCheckHandler)
     server.serve_forever()
 
-# Start the server in the background
+# Avvia il server in background
 threading.Thread(target=run_server, daemon=True).start()
 
 intents = discord.Intents.default()
@@ -25,7 +25,7 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix="!", intents=intents)
 
-# Standard Eurovision points for the top 10 positions
+# Punti Eurovision standard per la top 10
 ESC_POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1]
 
 def load_json(filename):
@@ -42,69 +42,86 @@ def save_json(filename, data):
 async def on_ready():
     print(f"Bot online as {bot.user}!")
 
-# 1. COMMAND TO VIEW CATEGORIES AND SONGS (!codes)
+# 1. COMANDO PER VEDERE LE CATEGORIE E I CODICI (!codes)
 @bot.command(name="codes")
 async def codes(ctx, category: str = None):
     data = load_json("data.json")
     if not category:
         cats = ", ".join(data.keys())
-        await ctx.send(f"📋 **Available categories:** `{cats}`\nUse `!codes category_name` to see the song numbers.")
+        await ctx.send(f"📋 **Available categories:** `{cats}`\nUse `!codes category_name` to see the country codes.")
         return
 
+    category = category.lower()
     if category not in data:
         await ctx.send("❌ Category not found! Use `!codes` to see the exact names.")
         return
 
     songs = data[category]
-    text = f"🎶 **Participants for `{category}`:**\n"
+    text = f"🎶 **Participants for `{category}` ({len(songs)} total):**\n"
+    # Se la lista è lunghissima, mostra i primi codici o invia una sintesi per evitare limiti di caratteri di Discord
     for i, song in enumerate(songs, start=1):
         text += f"**{i}.** {song}\n"
+        # Discord ha un limite di 2000 caratteri per messaggio, se sono tantissimi potresti voler tagliare la visualizzazione testuale
+        if len(text) > 1900:
+            text += "\n*(...and many more!)*"
+            break
     
     await ctx.send(text)
 
-# 2. COMMAND TO SUBMIT YOUR RANKING (!submit)
+# 2. COMANDO PER INVIARE LA CLASSIFICA (!submit)
 @bot.command(name="submit")
-async def submit(ctx, category: str, *numbers: int):
+async def submit(ctx, category: str, *codes_list: str):
     data = load_json("data.json")
+    category = category.lower()
+    
     if category not in data:
         await ctx.send("❌ Category not found! Use `!codes` to see available ones.")
         return
 
     songs = data[category]
     
-    # Check that numbers are valid and not duplicated
-    if len(numbers) == 0 or len(numbers) > 10:
-        await ctx.send("⚠️ You must enter between 1 and 10 numbers in order of preference (from 1st to 10th place).")
+    # Mappa i codici (prime 2 lettere) agli indici
+    code_to_index = {song[:2].lower(): idx for idx, song in enumerate(songs)}
+    clean_codes = [c.lower() for c in codes_list]
+    
+    max_votes = len(songs)
+    if len(clean_codes) == 0 or len(clean_codes) > max_votes:
+        await ctx.send(f"⚠️ You must enter between 1 and {max_votes} country codes in order of preference.")
         return
-    if len(set(numbers)) != len(numbers):
-        await ctx.send("⚠️ You cannot vote for the same song multiple times!")
+        
+    if len(set(clean_codes)) != len(clean_codes):
+        await ctx.send("⚠️ You cannot vote for the same country multiple times!")
         return
-    if any(n < 1 or n > len(songs) for n in numbers):
-        await ctx.send(f"⚠️ Please enter only valid numbers between 1 and {len(songs)}.")
+    
+    invalid_codes = [c for c in clean_codes if c not in code_to_index]
+    if invalid_codes:
+        await ctx.send(f"⚠️ Invalid code(s): `{', '.join(invalid_codes)}`. Use `!codes {category}` to check valid codes.")
         return
 
-    # Save votes
+    numbers = [code_to_index[c] + 1 for c in clean_codes]
+
     votes = load_json("votes.json")
     if category not in votes:
         votes[category] = {}
     
     user_id = str(ctx.author.id)
-    votes[category][user_id] = list(numbers)
+    votes[category][user_id] = numbers
     save_json("votes.json", votes)
 
-    # Visual confirmation to the user
+    # Conferma visiva all'utente (assegna i punti solo se rientra nella top 10)
     summary = f"✅ **Ranking saved for {ctx.author.display_name} in `{category}`:**\n"
     for pos, num in enumerate(numbers):
-        points = ESC_POINTS[pos]
+        points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
         summary += f"`{points} pts` - {songs[num - 1]}\n"
     
     await ctx.send(summary)
 
-# 3. COMMAND TO VIEW THE GLOBAL RANKING (!global)
+# 3. COMANDO PER VEDERE LA CLASSIFICA GLOBALE (!global)
 @bot.command(name="global", aliases=["top"])
 async def global_cmd(ctx, category: str):
     data = load_json("data.json")
     votes = load_json("votes.json")
+    category = category.lower()
 
     if category not in data:
         await ctx.send("❌ Category not found!")
@@ -116,23 +133,24 @@ async def global_cmd(ctx, category: str):
     songs = data[category]
     scores = {song: 0 for song in songs}
 
-    # Calculate total points
+    # Calcola i punti assegnando ESC_POINTS solo alle prime 10 posizioni di ogni utente
     for user_votes in votes[category].values():
         for pos, num in enumerate(user_votes):
-            voted_song = songs[num - 1]
-            scores[voted_song] += ESC_POINTS[pos]
+            if pos < len(ESC_POINTS):  # Conta i punti solo per la top 10
+                voted_song = songs[num - 1]
+                scores[voted_song] += ESC_POINTS[pos]
 
-    # Sort from highest to lowest score
+    # Ordina dal punteggio più alto al più basso
     sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
 
-    result = f"🏆 **Global Leaderboard - `{category}`** ({len(votes[category场])} voters):\n" if "votes" in locals() else f"🏆 **Global Leaderboard - `{category}`** ({len(votes[category])} voters):\n"
-    # (Simplified clean version of the result string below)
-    
     result = f"🏆 **Global Leaderboard - `{category}`** ({len(votes[category])} voters):\n"
     for pos, (song, points) in enumerate(sorted_ranking, start=1):
         result += f"**{pos}.** {song} — **{points} pts**\n"
+        if len(result) > 1900:
+            result += "\n*(...ranking truncated due to length)*"
+            break
 
     await ctx.send(result)
 
-# INSERT YOUR TOKEN HERE
+# INSERISCI QUI IL TUO TOKEN
 bot.run(os.getenv("DISCORD_TOKEN"))
