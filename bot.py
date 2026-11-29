@@ -66,7 +66,7 @@ async def codes(ctx, category: str = None):
     
     await ctx.send(text)
 
-# 2. COMANDO PER INVIARE LA CLASSIFICA (!submit)
+# 2. COMANDO PER INVIARE LA CLASSIFICA COMPLETA (!submit)
 @bot.command(name="submit")
 async def submit(ctx, category: str, *codes_list: str):
     data = load_json("data.json")
@@ -77,14 +77,15 @@ async def submit(ctx, category: str, *codes_list: str):
         return
 
     songs = data[category]
+    total_songs = len(songs)
     
-    # Mappa le prime 2 lettere all'indice della lista (es. "at" -> 0)
+    # Mappa le prime 2 lettere all'indice della lista
     code_to_index = {song[:2].lower(): idx for idx, song in enumerate(songs)}
     clean_codes = [c.lower() for c in codes_list]
     
-    max_votes = len(songs)
-    if len(clean_codes) == 0 or len(clean_codes) > max_votes:
-        await ctx.send(f"⚠️ You must enter between 1 and {max_votes} country codes in order of preference.")
+    # CONTROLLO OBBLIGATORIO: l'utente deve inserire TUTTI i paesi della categoria
+    if len(clean_codes) != total_songs:
+        await ctx.send(f"⚠️ You must include **all {total_songs} countries** in your ranking! You entered {len(clean_codes)} codes. Use `!codes {category}` to see the complete list.")
         return
         
     if len(set(clean_codes)) != len(clean_codes):
@@ -96,7 +97,7 @@ async def submit(ctx, category: str, *codes_list: str):
         await ctx.send(f"⚠️ Invalid code(s): `{', '.join(invalid_codes)}`. Use `!codes {category}` to check valid codes.")
         return
 
-    # Converte i codici in numeri interni
+    # Converte i codici in numeri interni ordinati
     numbers = [code_to_index[c] + 1 for c in clean_codes]
 
     # Salva i voti
@@ -108,11 +109,19 @@ async def submit(ctx, category: str, *codes_list: str):
     votes[category][user_id] = numbers
     save_json("votes.json", votes)
 
-    # Conferma visiva all'utente
-    summary = f"✅ **Ranking saved for {ctx.author.display_name} in `{category}`:**\n"
+    # Conferma visiva all'utente (mostra i punti solo per la top 10)
+    summary = f"✅ **Complete ranking saved for {ctx.author.display_name} in `{category}`:**\n"
     for pos, num in enumerate(numbers):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
-        summary += f"`{points} pts` - {songs[num - 1]}\n"
+        if points > 0:
+            summary += f"`{points} pts` - {songs[num - 1]}\n"
+        else:
+            summary += f"`0 pts` - {songs[num - 1]}\n"
+        
+        # Evita di superare il limite di caratteri di Discord nel messaggio di conferma
+        if len(summary) > 1900:
+            summary += "\n*(...list truncated in display, but fully saved!)*"
+            break
     
     await ctx.send(summary)
 
@@ -133,7 +142,7 @@ async def global_cmd(ctx, category: str):
     songs = data[category]
     scores = {song: 0 for song in songs}
 
-    # Calcola i punti assegnando ESC_POINTS solo alle prime 10 posizioni
+    # Calcola i punti assegnando ESC_POINTS solo alle prime 10 posizioni di ogni utente
     for user_votes in votes[category].values():
         for pos, num in enumerate(user_votes):
             if pos < len(ESC_POINTS):
