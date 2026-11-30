@@ -6,12 +6,16 @@ import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pymongo import MongoClient
 
-# Mini server web per soddisfare i requisiti di Render (mantiene il bot attivo)
+# Mini server web aggiornato per gestire sia GET che HEAD (richiesto da Render)
 class HealthCheckHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
         self.end_headers()
         self.wfile.write(b"Bot is alive!")
+
+    def do_HEAD(self):
+        self.send_response(200)
+        self.end_headers()
 
 def run_server():
     port = int(os.environ.get("PORT", 10000))
@@ -248,3 +252,69 @@ async def winners(ctx):
     for edition, ed_data in data.items():
         if isinstance(ed_data, dict):
             category_votes = get_votes_for_key(edition)
+            songs = get_songs_for_edition_stage(data, edition, None)
+            
+            if not category_votes and "final" in ed_data:
+                category_votes = get_votes_for_key(f"{edition}_final")
+                songs = get_songs_for_edition_stage(data, edition, "final")
+        else:
+            songs = ed_data
+            category_votes = get_votes_for_key(edition)
+
+        if category_votes and songs:
+            scores = {song: 0 for song in songs}
+            for user_votes in category_votes.values():
+                for pos, num in enumerate(user_votes):
+                    if pos < len(ESC_POINTS) and num <= len(songs):
+                        scores[songs[num - 1]] += ESC_POINTS[pos]
+            
+            sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+            if sorted_ranking:
+                winner_song, winner_pts = sorted_ranking[0]
+                text += f"• **{edition.upper()}**: {winner_song} (**{winner_pts} pts**)\n"
+                found_winner = True
+
+    if not found_winner:
+        text = "📭 No votes have been cast in any edition yet."
+
+    await ctx.send(text)
+
+# 5. COMANDO CLASSIFICA PERSONALE (!view gsc1 oppure !view gsc4 sf1)
+@bot.command(name="view")
+async def view_edition(ctx, edition: str, stage: str = None):
+    data = load_json("data.json")
+    edition = edition.lower()
+
+    if stage:
+        stage = stage.lower()
+        db_key = f"{edition}_{stage}"
+        songs = get_songs_for_edition_stage(data, edition, stage)
+    else:
+        db_key = edition
+        songs = get_songs_for_edition_stage(data, edition, None)
+
+    if not songs:
+        await ctx.send("❌ Edition or stage not found!")
+        return
+
+    category_votes = get_votes_for_key(db_key)
+    user_id = str(ctx.author.id)
+
+    if not category_votes or user_id not in category_votes:
+        await ctx.send(f"📭 You haven't submitted a ranking for `{db_key}` yet!")
+        return
+
+    user_numbers = category_votes[user_id]
+    summary = f"📋 **Your ranking for `{db_key}`:**\n"
+    for pos, num in enumerate(user_numbers):
+        points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
+        if num <= len(songs):
+            summary += f"`{points} pts` - {songs[num - 1]}\n"
+        if len(summary) > 1900:
+            summary += "\n*(...truncated)*"
+            break
+
+    await ctx.send(summary)
+
+# Avvio del bot
+bot.run(os.getenv("DISCORD_TOKEN"))
