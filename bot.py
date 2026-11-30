@@ -86,16 +86,25 @@ COUNTRY_NAMES = {
     "YE": "Yemen", "ZA": "South Africa", "ZM": "Zambia", "ZW": "Zimbabwe"
 }
 
-def get_country_display(code: str) -> str:
+def get_flag_emoji(code: str) -> str:
     code = code.upper()
-    # Gestisce UK -> GB per la bandiera Unicode
     flag_code = "GB" if code == "UK" else code
     if len(flag_code) == 2 and flag_code.isalpha():
-        flag = "".join(chr(ord(c) + 0x1F1A5) for c in flag_code)
-    else:
-        flag = "🏳️"
+        return "".join(chr(ord(c) + 0x1F1A5) for c in flag_code)
+    return "🏳️"
+
+def get_country_display(code: str) -> str:
+    code = code.upper()
+    flag = get_flag_emoji(code)
     name = COUNTRY_NAMES.get(code, code)
     return f"{flag} **{name}**"
+
+def format_song_with_flag(song_entry: str) -> str:
+    """Trasforma 'IT - Artista - Canzone' o 'IT Artista - Canzone' in '🇮🇹 Artista - Canzone'."""
+    code = song_entry[:2].upper()
+    flag = get_flag_emoji(code)
+    rest = song_entry[2:].lstrip(" -:")
+    return f"{flag} {rest}"
 
 def load_json(filename):
     if os.path.exists(filename):
@@ -223,7 +232,7 @@ async def submit(ctx, edition: str, *args):
     edition = edition.lower()
     
     if edition not in data:
-        await ctx.send(f"❌ Edition not found!")
+        await ctx.send("❌ Edition not found!")
         return
 
     ed_data = data[edition]
@@ -241,7 +250,7 @@ async def submit(ctx, edition: str, *args):
         songs = get_songs_for_edition_stage(data, edition, None)
 
     if not songs:
-        await ctx.send(f"❌ Invalid edition or stage configuration.")
+        await ctx.send("❌ Invalid edition or stage configuration.")
         return
 
     total_songs = len(songs)
@@ -291,7 +300,8 @@ async def submit(ctx, edition: str, *args):
     for pos, num in enumerate(numbers):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
         if num <= len(songs):
-            summary += f"`{points} pts` - {songs[num - 1]}\n"
+            formatted_entry = format_song_with_flag(songs[num - 1])
+            summary += f"**{pos + 1}.** {formatted_entry} — **{points} pts**\n"
         if len(summary) > 1900:
             summary += "\n*(...truncated)*"
             break
@@ -332,7 +342,8 @@ async def global_cmd(ctx, edition: str, stage: str = None):
 
     result = f"🏆 **Global Leaderboard - `{db_key}`** ({len(category_votes)} voters):\n"
     for pos, (song, points) in enumerate(sorted_ranking, start=1):
-        result += f"**{pos}.** {song} — **{points} pts**\n"
+        formatted_entry = format_song_with_flag(song)
+        result += f"**{pos}.** {formatted_entry} — **{points} pts**\n"
         if len(result) > 1900:
             result += "\n*(...truncated)*"
             break
@@ -443,7 +454,8 @@ async def winners(ctx):
             sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
             if sorted_ranking:
                 winner_song, winner_pts = sorted_ranking[0]
-                text += f"• **{edition.upper()}**: {winner_song} (**{winner_pts} pts**)\n"
+                formatted_winner = format_song_with_flag(winner_song)
+                text += f"• **{edition.upper()}**: {formatted_winner} (**{winner_pts} pts**)\n"
                 found_winner = True
 
     if not found_winner:
@@ -491,8 +503,8 @@ async def pwinners(ctx, *, user_query: str = None):
             if user_numbers:
                 top_song_num = user_numbers[0]
                 if top_song_num <= len(songs):
-                    favorite_song = songs[top_song_num - 1]
-                    text += f"• **{edition.upper()}**: {favorite_song} (`12 pts`)\n"
+                    formatted_favorite = format_song_with_flag(songs[top_song_num - 1])
+                    text += f"• **{edition.upper()}**: {formatted_favorite} (**12 pts**)\n"
                     found_any = True
 
     if not found_any:
@@ -555,7 +567,8 @@ async def view_edition(ctx, edition: str, *args):
     for pos, num in enumerate(user_numbers):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
         if num <= len(songs):
-            summary += f"`{points} pts` - {songs[num - 1]}\n"
+            formatted_entry = format_song_with_flag(songs[num - 1])
+            summary += f"**{pos + 1}.** {formatted_entry} — **{points} pts**\n"
         if len(summary) > 1900:
             summary += "\n*(...truncated)*"
             break
