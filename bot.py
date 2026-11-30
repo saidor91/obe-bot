@@ -133,7 +133,7 @@ async def codes(ctx, edition: str = None, stage: str = None):
     
     await ctx.send(text)
 
-# 2. COMANDO PER INVIARE LA CLASSIFICA (!submit gsc1 [codici] oppure !submit gsc4 sf1 [codici] o !submit gsc4 [ranking completo])
+# 2. COMANDO PER INVIARE LA CLASSIFICA (!submit)
 @bot.command(name="submit")
 async def submit(ctx, edition: str, *args):
     data = load_json("data.json")
@@ -181,20 +181,16 @@ async def submit(ctx, edition: str, *args):
     numbers = [code_to_index[c] + 1 for c in clean_codes]
     user_id = str(ctx.author.id)
 
-    # Se l'utente invia un ranking completo per un'edizione a serate senza specificare la serata,
-    # salviamo il ranking generale e lo filtriamo/mappiamo anche per le singole serate se necessario.
     votes_collection.update_one(
         {"category": db_key},
         {"$set": {f"votes.{user_id}": numbers}},
         upsert=True
     )
 
-    # Se è un invio generale su un'edizione a serate, salviamo una copia speculare o indicizziamo per le serate presenti
     if isinstance(ed_data, dict) and stage is None:
         for s_name, s_songs in ed_data.items():
             sub_key = f"{edition}_{s_name}"
             sub_code_to_index = {song[:2].lower(): idx for idx, song in enumerate(s_songs)}
-            # Estrae dal ranking generale solo le canzoni presenti in quella serata mantenendo l'ordine relativo
             sub_numbers = []
             for num in numbers:
                 global_song = songs[num - 1]
@@ -219,7 +215,7 @@ async def submit(ctx, edition: str, *args):
     
     await ctx.send(summary)
 
-# 3. COMANDO PER LA CLASSIFICA GLOBALE (!global gsc1 oppure !global gsc4 sf1)
+# 3. COMANDO PER LA CLASSIFICA GLOBALE (!global)
 @bot.command(name="global", aliases=["top"])
 async def global_cmd(ctx, edition: str, stage: str = None):
     data = load_json("data.json")
@@ -260,7 +256,7 @@ async def global_cmd(ctx, edition: str, stage: str = None):
 
     await ctx.send(result)
 
-# 4. COMANDO LISTA VINCITORI (!winners - Mostra solo il vincitore finale/totale per ogni GSC)
+# 4. COMANDO LISTA VINCITORI GLOBALI (!winners)
 @bot.command(name="winners")
 async def winners(ctx):
     data = load_json("data.json")
@@ -301,7 +297,50 @@ async def winners(ctx):
 
     await ctx.send(text)
 
-# 5. COMANDO CLASSIFICA PERSONALE (!view gsc1 oppure !view gsc4 sf1, !view gsc4 sf2, !view gsc4 final)
+# 5. COMANDO VINCITORI PERSONALI (!pwinners)
+@bot.command(name="pwinners")
+async def pwinners(ctx):
+    data = load_json("data.json")
+    if not data:
+        await ctx.send("📭 No editions available.")
+        return
+
+    user_id = str(ctx.author.id)
+    text = f"👑 **Personal Winners for {ctx.author.display_name}:**\n"
+    found_any = False
+
+    for edition, ed_data in data.items():
+        if isinstance(ed_data, dict):
+            # Per le edizioni a serate, considera la finale o il generale
+            db_key = edition
+            songs = get_songs_for_edition_stage(data, edition, None)
+            category_votes = get_votes_for_key(db_key)
+            
+            if not category_votes and "final" in ed_data:
+                db_key = f"{edition}_final"
+                songs = get_songs_for_edition_stage(data, edition, "final")
+                category_votes = get_votes_for_key(db_key)
+        else:
+            db_key = edition
+            songs = ed_data
+            category_votes = get_votes_for_key(db_key)
+
+        if category_votes and user_id in category_votes and songs:
+            user_numbers = category_votes[user_id]
+            if user_numbers:
+                # La prima posizione nella classifica personale dell'utente (assegna 12 punti)
+                top_song_num = user_numbers[0]
+                if top_song_num <= len(songs):
+                    favorite_song = songs[top_song_num - 1]
+                    text += f"• **{edition.upper()}**: {favorite_song} (`12 pts`)\n"
+                    found_any = True
+
+    if not found_any:
+        text = f"📭 {ctx.author.display_name}, you haven't submitted any rankings yet!"
+
+    await ctx.send(text)
+
+# 6. COMANDO CLASSIFICA PERSONALE (!view)
 @bot.command(name="view")
 async def view_edition(ctx, edition: str, stage: str = None):
     data = load_json("data.json")
