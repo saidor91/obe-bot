@@ -209,6 +209,36 @@
       "se - :flag_se: Medina - Que sera",
       "ua - :flag_ua: The Hardkiss - Helpless",
       "us - :flag_us: Blondshell - Salad"
+    ],
+    "sf2": [
+      "am - :flag_am: The Bambir - Arev e elel",
+      "ca - :flag_ca: Spiritbox - Perfect soul",
+      "cn - :flag_cn: David Tao - 愛，很簡單",
+      "hr - :flag_hr: Baby Lasagna - Face on your phone",
+      "fr - :flag_fr: November Ultra - novembre",
+      "md - :flag_md: Artiom Topal - Money",
+      "pl - :flag_pl: Greta Van Fleet - Built by nations",
+      "kr - :flag_kr: Big Bang - Girlfriend",
+      "es - :flag_es: Vicco - Bailar y llorar",
+      "gb - :flag_gb: Bonnie Tyler - If you were a woman (and I was a man)",
+      "uy - :flag_uy: Jorge Drexler - Silencio"
+    ],
+    "final": [
+      "am - :flag_am: The Bambir - Arev e elel",
+      "ca - :flag_ca: Spiritbox - Perfect soul",
+      "hr - :flag_hr: Baby Lasagna - Face on your phone",
+      "fi - :flag_fi: New Ro - Sleep",
+      "fr - :flag_fr: November Ultra - novembre",
+      "it - :flag_it: Nanowar Of Steel - Sober",
+      "mc - :flag_mc: Linh - Dans ton téléphone",
+      "no - :flag_no: KEiiNO - Unbreakable",
+      "ro - :flag_ro: Alexandra Căpitănescu & Majii - Tare",
+      "sk - :flag_sk: Zuzana Smatanová - Horou",
+      "es - :flag_es: Vicco - Bailar y llorar",
+      "ua - :flag_ua: The Hardkiss - Helpless",
+      "gb - :flag_gb: Bonnie Tyler - If you were a woman (and I was a man)",
+      "us - :flag_us: Blondshell - Salad",
+      "uy - :flag_uy: Jorge Drexler - Silencio"
     ]
   }
 }
