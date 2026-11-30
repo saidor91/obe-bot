@@ -282,59 +282,69 @@ async def global_cmd(ctx, edition: str, stage: str = None):
 
     await ctx.send(result)
 
-# 3b. COMANDO PER IL BIAS (!bias gsc4 oppure !bias gsc4 sf1)
+# 3b. COMANDO GLOBALE PER IL BIAS (!bias)
 @bot.command(name="bias")
-async def bias_cmd(ctx, edition: str, stage: str = None):
+async def bias_cmd(ctx):
     data = load_json("data.json")
-    edition = edition.lower()
-    
-    if stage:
-        stage = stage.lower()
-        db_key = f"{edition}_{stage}"
-        songs = get_songs_for_edition_stage(data, edition, stage)
-    else:
-        db_key = edition
-        songs = get_songs_for_edition_stage(data, edition, None)
-
-    if not songs:
-        await ctx.send("❌ Edition or stage not found!")
+    if not data:
+        await ctx.send("📭 No editions available.")
         return
 
-    category_votes = get_votes_for_key(db_key)
-    if not category_votes:
-        await ctx.send(f"📭 No votes cast for `{db_key}` yet, cannot calculate bias.")
-        return
+    all_song_percentages = {}
+    total_votes_counted = 0
 
-    total_songs = len(songs)
-    if total_songs <= 1:
-        await ctx.send("❌ Not enough songs to calculate percentage bias.")
-        return
-
-    # Raccoglie tutte le percentuali per ogni canzone
-    song_percentages = {song: [] for song in songs}
-
-    for user_votes in category_votes.values():
-        for rank_idx, num in enumerate(user_votes):
-            if num <= len(songs):
-                song = songs[num - 1]
-                # Calcolo percentuale: 1st = 100%, ultimo = 0%
-                # Formula: 100 * (total_songs - 1 - rank_idx) / (total_songs - 1)
-                pct = 100.0 * (total_songs - 1 - rank_idx) / (total_songs - 1)
-                song_percentages[song].append(pct)
-
-    # Calcola la media delle percentuali per ogni canzone
-    bias_scores = {}
-    for song, pcts in song_percentages.items():
-        if pcts:
-            bias_scores[song] = sum(pcts) / len(pcts)
+    # Analizza tutte le edizioni/serate presenti nel database
+    for edition, ed_data in data.items():
+        # Determina quali chiavi di categoria considerare (es. gsc1, oppure le serate di gsc4, o gsc4_final)
+        categories_to_check = []
+        if isinstance(ed_data, dict):
+            # Se ha serate, controlliamo la finale o le singole serate / generale
+            if edition in [doc["category"] for doc in votes_collection.find({"category": edition})]:
+                categories_to_check.append(edition)
+            else:
+                for stage in ed_data.keys():
+                    categories_to_check.append(f"{edition}_{stage}")
+                if f"{edition}_final" not in categories_to_check:
+                    categories_to_check.append(f"{edition}_final")
         else:
-            bias_scores[song] = 0.0
+            categories_to_check.append(edition)
 
-    sorted_bias = sorted(bias_scores.items(), key=lambda x: x[1], reverse=True)
+        for cat_key in categories_to_check:
+            category_votes = get_votes_real = get_votes_for_key(cat_key)
+            if not category_votes:
+                continue
+            
+            songs = get_songs_for_edition_stage(data, edition, cat_key.replace(f"{edition}_", "") if "_" in cat_key and cat_key != edition else None)
+            if not songs or len(songs) <= 1:
+                continue
 
-    result = f"📊 **Bias Ranking (Average % Position) - `{db_key}`** ({len(category_votes)} voters):\n"
-    for pos, (song, avg_pct) in enumerate(sorted_bias, start=1):
-        result += f"**{pos}.** {song} — **{avg_pct:.1f}%**\n"
+            total_songs = len(songs)
+            for user_votes in category_votes.values():
+                total_votes_counted += 1
+                for rank_idx, num in enumerate(user_votes):
+                    if num <= len(songs):
+                        song = songs[num - 1]
+                        pct = 100.0 * (total_songs - 1 - rank_idx) / (total_songs - 1)
+                        if song not in all_song_percentages:
+                            all_song_percentages[song] = []
+                        all_song_percentages[song].append(pct)
+
+    if not all_song_percentages:
+        await ctx.send("📭 No votes cast across any edition yet, cannot calculate global bias.")
+        return
+
+    # Calcola la media delle percentuali per ogni canzone su tutte le apparizioni
+    bias_scores = {}
+    for song, pcts in all_song_percentages.items():
+        if pcts:
+            bias_scores[song] = (sum(pcts) / len(pcts), len(pcts))
+
+    # Ordina dal bias medio più alto
+    sorted_bias = sorted(bias_scores.items(), key=lambda x: x[1][0], reverse=True)
+
+    result = f"📊 **Global Bias Ranking (Average % Position across all editions):**\n"
+    for pos, (song, (avg_pct, count)) in enumerate(sorted_bias, start=1):
+        result += f"**{pos}.** {song} — **{avg_pct:.1f}%** *(voted {count} times)*\n"
         if len(result) > 1900:
             result += "\n*(...truncated)*"
             break
