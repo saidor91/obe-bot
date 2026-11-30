@@ -102,5 +102,20 @@
       "gb - :flag_gb: Mika - Good ending",
       "us - :flag_us: Grant Knoche - Mr. Independent"
     ]
+  },
+   "gsc5": {
+    "sf1": [
+      "am - :flag_am: Shprot - Gayush",
+      "bg - :flag_bg: Dara - Curse",
+      "fr - :flag_fr: Barbara Pravi - Bravo",
+      "de - :flag_de: TiRiLi - Wo ist meine mama?",
+      "is - :flag_is: Fire Saga - Husavik/My hometown",
+      "lu - :flag_lu: ShiroKuro - Eye to eye",
+      "ro - :flag_ro: HVNDS & Dora Gaitanovici - Cel mai dulce blestem",
+      "sk - :flag_sk: Bod Omylu - Hodinový hotel",
+      "se - :flag_se: Scarlet - Circus X",
+      "gb - :flag_gb: The Horne Section - Grandaddy",
+      "us - :flag_us: Violet Grohl - Bug in the cake"
+    ]
   }
 }
