@@ -40,6 +40,63 @@ votes_collection = db["votes"]
 # Punti Globalvision standard per la top 10
 ESC_POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1]
 
+# Dizionario codici ISO -> Nome completo della nazione
+COUNTRY_NAMES = {
+    "AD": "Andorra", "AE": "United Arab Emirates", "AF": "Afghanistan", "AG": "Antigua and Barbuda",
+    "AL": "Albania", "AM": "Armenia", "AO": "Angola", "AR": "Argentina", "AT": "Austria",
+    "AU": "Australia", "AZ": "Azerbaijan", "BA": "Bosnia and Herzegovina", "BB": "Barbados",
+    "BD": "Bangladesh", "BE": "Belgium", "BF": "Burkina Faso", "BG": "Bulgaria", "BH": "Bahrain",
+    "BI": "Burundi", "BJ": "Benin", "BN": "Brunei", "BO": "Bolivia", "BR": "Brazil",
+    "BS": "Bahamas", "BT": "Bhutan", "BW": "Botswana", "BY": "Belarus", "BZ": "Belize",
+    "CA": "Canada", "CD": "DR Congo", "CF": "Central African Republic", "CG": "Republic of the Congo",
+    "CH": "Switzerland", "CI": "Ivory Coast", "CL": "Chile", "CM": "Cameroon", "CN": "China",
+    "CO": "Colombia", "CR": "Costa Rica", "CU": "Cuba", "CV": "Cape Verde", "CY": "Cyprus",
+    "CZ": "Czechia", "DE": "Germany", "DJ": "Djibouti", "DK": "Denmark", "DM": "Dominica",
+    "DO": "Dominican Republic", "DZ": "Algeria", "EC": "Ecuador", "EE": "Estonia", "EG": "Egypt",
+    "ER": "Eritrea", "ES": "Spain", "ET": "Ethiopia", "FI": "Finland", "FJ": "Fiji",
+    "FM": "Micronesia", "FR": "France", "GA": "Gabon", "GB": "United Kingdom", "GD": "Grenada",
+    "GE": "Georgia", "GH": "Ghana", "GM": "Gambia", "GN": "Guinea", "GQ": "Equatorial Guinea",
+    "GR": "Greece", "GT": "Guatemala", "GW": "Guinea-Bissau", "GY": "Guyana", "HK": "Hong Kong",
+    "HN": "Honduras", "HR": "Croatia", "HT": "Haiti", "HU": "Hungary", "ID": "Indonesia",
+    "IE": "Ireland", "IL": "Israel", "IN": "India", "IQ": "Iraq", "IR": "Iran",
+    "IS": "Iceland", "IT": "Italy", "JM": "Jamaica", "JO": "Jordan", "JP": "Japan",
+    "KE": "Kenya", "KG": "Kyrgyzstan", "KH": "Cambodia", "KI": "Kiribati", "KM": "Comoros",
+    "KN": "Saint Kitts and Nevis", "KP": "North Korea", "KR": "South Korea", "KW": "Kuwait",
+    "KZ": "Kazakhstan", "LA": "Laos", "LB": "Lebanon", "LC": "Saint Lucia", "LI": "Liechtenstein",
+    "LK": "Sri Lanka", "LR": "Liberia", "LS": "Lesotho", "LT": "Lithuania", "LU": "Luxembourg",
+    "LV": "Latvia", "LY": "Libya", "MA": "Morocco", "MC": "Monaco", "MD": "Moldova",
+    "ME": "Montenegro", "MG": "Madagascar", "MH": "Marshall Islands", "MK": "North Macedonia",
+    "ML": "Mali", "MM": "Myanmar", "MN": "Mongolia", "MO": "Macau", "MR": "Mauritania",
+    "MT": "Malta", "MU": "Mauritius", "MV": "Maldives", "MW": "Malawi", "MX": "Mexico",
+    "MY": "Malaysia", "MZ": "Mozambique", "NA": "Namibia", "NE": "Niger", "NG": "Nigeria",
+    "NI": "Nicaragua", "NL": "Netherlands", "NO": "Norway", "NP": "Nepal", "NR": "Nauru",
+    "NZ": "New Zealand", "OM": "Oman", "PA": "Panama", "PE": "Peru", "PG": "Papua New Guinea",
+    "PH": "Philippines", "PK": "Pakistan", "PL": "Poland", "PR": "Puerto Rico", "PS": "Palestine",
+    "PT": "Portugal", "PW": "Palau", "PY": "Paraguay", "QA": "Qatar", "RO": "Romania",
+    "RS": "Serbia", "RU": "Russia", "RW": "Rwanda", "SA": "Saudi Arabia", "SB": "Solomon Islands",
+    "SC": "Seychelles", "SD": "Sudan", "SE": "Sweden", "SG": "Singapore", "SI": "Slovenia",
+    "SK": "Slovakia", "SL": "Sierra Leone", "SM": "San Marino", "SN": "Senegal", "SO": "Somalia",
+    "SR": "Suriname", "SS": "South Sudan", "ST": "Sao Tome and Principe", "SV": "El Salvador",
+    "SY": "Syria", "SZ": "Eswatini", "TD": "Chad", "TG": "Togo", "TH": "Thailand",
+    "TJ": "Tajikistan", "TL": "Timor-Leste", "TM": "Turkmenistan", "TN": "Tunisia", "TO": "Tonga",
+    "TR": "Turkey", "TT": "Trinidad and Tobago", "TV": "Tuvalu", "TW": "Taiwan", "TZ": "Tanzania",
+    "UA": "Ukraine", "UG": "Uganda", "UK": "United Kingdom", "US": "United States", "UY": "Uruguay",
+    "UZ": "Uzbekistan", "VA": "Vatican City", "VC": "Saint Vincent and the Grenadines",
+    "VE": "Venezuela", "VN": "Vietnam", "VU": "Vanuatu", "WS": "Samoa", "XK": "Kosovo",
+    "YE": "Yemen", "ZA": "South Africa", "ZM": "Zambia", "ZW": "Zimbabwe"
+}
+
+def get_country_display(code: str) -> str:
+    code = code.upper()
+    # Gestisce UK -> GB per la bandiera Unicode
+    flag_code = "GB" if code == "UK" else code
+    if len(flag_code) == 2 and flag_code.isalpha():
+        flag = "".join(chr(ord(c) + 0x1F1A5) for c in flag_code)
+    else:
+        flag = "🏳️"
+    name = COUNTRY_NAMES.get(code, code)
+    return f"{flag} **{name}**"
+
 def load_json(filename):
     if os.path.exists(filename):
         with open(filename, "r", encoding="utf-8-sig") as f:
@@ -282,69 +339,71 @@ async def global_cmd(ctx, edition: str, stage: str = None):
 
     await ctx.send(result)
 
-# 3b. COMANDO GLOBALE PER IL BIAS (!bias)
+# 3b. COMANDO BIAS PERSONALE DELLE NAZIONI (!bias oppure !bias username)
 @bot.command(name="bias")
-async def bias_cmd(ctx):
+async def bias_cmd(ctx, *, user_query: str = None):
+    if user_query:
+        target_user = find_member(ctx, user_query)
+        if not target_user:
+            await ctx.send(f"❌ User `{user_query}` not found in this server!")
+            return
+    else:
+        target_user = ctx.author
+
     data = load_json("data.json")
     if not data:
         await ctx.send("📭 No editions available.")
         return
 
-    all_song_percentages = {}
-    total_votes_counted = 0
+    user_id = str(target_user.id)
+    country_percentages = {}
 
-    # Analizza tutte le edizioni/serate presenti nel database
     for edition, ed_data in data.items():
-        # Determina quali chiavi di categoria considerare (es. gsc1, oppure le serate di gsc4, o gsc4_final)
-        categories_to_check = []
         if isinstance(ed_data, dict):
-            # Se ha serate, controlliamo la finale o le singole serate / generale
-            if edition in [doc["category"] for doc in votes_collection.find({"category": edition})]:
-                categories_to_check.append(edition)
-            else:
-                for stage in ed_data.keys():
-                    categories_to_check.append(f"{edition}_{stage}")
-                if f"{edition}_final" not in categories_to_check:
-                    categories_to_check.append(f"{edition}_final")
+            db_key = edition
+            songs = get_songs_for_edition_stage(data, edition, None)
+            category_votes = get_votes_for_key(db_key)
+
+            if (not category_votes or user_id not in category_votes) and "final" in ed_data:
+                db_key = f"{edition}_final"
+                songs = get_songs_for_edition_stage(data, edition, "final")
+                category_votes = get_votes_for_key(db_key)
         else:
-            categories_to_check.append(edition)
+            db_key = edition
+            songs = ed_data
+            category_votes = get_votes_for_key(db_key)
 
-        for cat_key in categories_to_check:
-            category_votes = get_votes_real = get_votes_for_key(cat_key)
-            if not category_votes:
-                continue
-            
-            songs = get_songs_for_edition_stage(data, edition, cat_key.replace(f"{edition}_", "") if "_" in cat_key and cat_key != edition else None)
-            if not songs or len(songs) <= 1:
-                continue
-
+        if category_votes and user_id in category_votes and songs:
+            user_numbers = category_votes[user_id]
             total_songs = len(songs)
-            for user_votes in category_votes.values():
-                total_votes_counted += 1
-                for rank_idx, num in enumerate(user_votes):
-                    if num <= len(songs):
-                        song = songs[num - 1]
-                        pct = 100.0 * (total_songs - 1 - rank_idx) / (total_songs - 1)
-                        if song not in all_song_percentages:
-                            all_song_percentages[song] = []
-                        all_song_percentages[song].append(pct)
+            if total_songs <= 1:
+                continue
 
-    if not all_song_percentages:
-        await ctx.send("📭 No votes cast across any edition yet, cannot calculate global bias.")
+            for rank_idx, num in enumerate(user_numbers):
+                if num <= len(songs):
+                    song_entry = songs[num - 1]
+                    country_code = song_entry[:2].upper()
+                    pct = 100.0 * (total_songs - 1 - rank_idx) / (total_songs - 1)
+                    
+                    if country_code not in country_percentages:
+                        country_percentages[country_code] = []
+                    country_percentages[country_code].append(pct)
+
+    if not country_percentages:
+        await ctx.send(f"📭 {target_user.display_name} hasn't submitted any rankings yet!")
         return
 
-    # Calcola la media delle percentuali per ogni canzone su tutte le apparizioni
-    bias_scores = {}
-    for song, pcts in all_song_percentages.items():
-        if pcts:
-            bias_scores[song] = (sum(pcts) / len(pcts), len(pcts))
+    country_bias = {}
+    for code, pcts in country_percentages.items():
+        country_bias[code] = (sum(pcts) / len(pcts), len(pcts))
 
-    # Ordina dal bias medio più alto
-    sorted_bias = sorted(bias_scores.items(), key=lambda x: x[1][0], reverse=True)
+    sorted_bias = sorted(country_bias.items(), key=lambda x: x[1][0], reverse=True)
 
-    result = f"📊 **Global Bias Ranking (Average % Position across all editions):**\n"
-    for pos, (song, (avg_pct, count)) in enumerate(sorted_bias, start=1):
-        result += f"**{pos}.** {song} — **{avg_pct:.1f}%** *(voted {count} times)*\n"
+    result = f"📊 **Country Bias Ranking for {target_user.display_name}** (Average % across editions):\n"
+    for pos, (code, (avg_pct, count)) in enumerate(sorted_bias, start=1):
+        ed_label = "edition" if count == 1 else "editions"
+        country_label = get_country_display(code)
+        result += f"**{pos}.** {country_label} — **{avg_pct:.1f}%** *({count} {ed_label})*\n"
         if len(result) > 1900:
             result += "\n*(...truncated)*"
             break
