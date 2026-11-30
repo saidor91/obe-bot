@@ -6,7 +6,7 @@ import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pymongo import MongoClient
 
-# Mini server web aggiornato per gestire sia GET che HEAD (richiesto da Render)
+# Mini server web per soddisfare i requisiti di Render (mantiene il bot attivo)
 class HealthCheckHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
@@ -133,7 +133,7 @@ async def codes(ctx, edition: str = None, stage: str = None):
     
     await ctx.send(text)
 
-# 2. COMANDO PER INVIARE LA CLASSIFICA (!submit gsc1 [codici] oppure !submit gsc4 sf1 [codici])
+# 2. COMANDO PER INVIARE LA CLASSIFICA (!submit gsc1 [codici] oppure !submit gsc4 sf1 [codici] o !submit gsc4 [ranking completo])
 @bot.command(name="submit")
 async def submit(ctx, edition: str, *args):
     data = load_json("data.json")
@@ -181,16 +181,38 @@ async def submit(ctx, edition: str, *args):
     numbers = [code_to_index[c] + 1 for c in clean_codes]
     user_id = str(ctx.author.id)
 
+    # Se l'utente invia un ranking completo per un'edizione a serate senza specificare la serata,
+    # salviamo il ranking generale e lo filtriamo/mappiamo anche per le singole serate se necessario.
     votes_collection.update_one(
         {"category": db_key},
         {"$set": {f"votes.{user_id}": numbers}},
         upsert=True
     )
 
+    # Se è un invio generale su un'edizione a serate, salviamo una copia speculare o indicizziamo per le serate presenti
+    if isinstance(ed_data, dict) and stage is None:
+        for s_name, s_songs in ed_data.items():
+            sub_key = f"{edition}_{s_name}"
+            sub_code_to_index = {song[:2].lower(): idx for idx, song in enumerate(s_songs)}
+            # Estrae dal ranking generale solo le canzoni presenti in quella serata mantenendo l'ordine relativo
+            sub_numbers = []
+            for num in numbers:
+                global_song = songs[num - 1]
+                if global_song in s_songs:
+                    sub_numbers.append(sub_code_to_index[global_song[:2].lower()] + 1)
+            
+            if sub_numbers:
+                votes_collection.update_one(
+                    {"category": sub_key},
+                    {"$set": {f"votes.{user_id}": sub_numbers}},
+                    upsert=True
+                )
+
     summary = f"✅ **Ranking saved for {ctx.author.display_name} in `{db_key}`:**\n"
     for pos, num in enumerate(numbers):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
-        summary += f"`{points} pts` - {songs[num - 1]}\n"
+        if num <= len(songs):
+            summary += f"`{points} pts` - {songs[num - 1]}\n"
         if len(summary) > 1900:
             summary += "\n*(...truncated)*"
             break
@@ -223,7 +245,7 @@ async def global_cmd(ctx, edition: str, stage: str = None):
     scores = {song: 0 for song in songs}
     for user_votes in category_votes.values():
         for pos, num in enumerate(user_votes):
-            if pos < len(ESC_POINTS):
+            if pos < len(ESC_POINTS) and num <= len(songs):
                 voted_song = songs[num - 1]
                 scores[voted_song] += ESC_POINTS[pos]
 
@@ -279,7 +301,7 @@ async def winners(ctx):
 
     await ctx.send(text)
 
-# 5. COMANDO CLASSIFICA PERSONALE (!view gsc1 oppure !view gsc4 sf1)
+# 5. COMANDO CLASSIFICA PERSONALE (!view gsc1 oppure !view gsc4 sf1, !view gsc4 sf2, !view gsc4 final)
 @bot.command(name="view")
 async def view_edition(ctx, edition: str, stage: str = None):
     data = load_json("data.json")
