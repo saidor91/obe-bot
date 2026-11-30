@@ -27,6 +27,7 @@ threading.Thread(target=run_server, daemon=True).start()
 
 intents = discord.Intents.default()
 intents.message_content = True
+intents.members = True  # Necessario per cercare gli utenti tramite username o nickname
 
 bot = commands.Bot(command_prefix="!", intents=intents)
 
@@ -61,7 +62,6 @@ def get_songs_for_edition_stage(data, edition, stage=None):
             stage = stage.lower()
             return ed_data.get(stage)
         else:
-            # Unisce tutte le serate senza duplicati (inclusi gli NQ) per le edizioni a dizionario
             unique_songs = []
             seen = set()
             for s_list in ed_data.values():
@@ -71,7 +71,6 @@ def get_songs_for_edition_stage(data, edition, stage=None):
                         unique_songs.append(song)
             return unique_songs
     elif isinstance(ed_data, list):
-        # Edizioni a lista semplice (gsc1, gsc2, gsc3)
         return ed_data
     return None
 
@@ -81,7 +80,34 @@ def get_votes_for_key(key):
         return doc["votes"]
     return {}
 
-# 1. COMANDO PER VEDERE I CODICI (!codes gsc4 oppure !codes gsc4 sf1)
+# Helper per cercare un membro del server da menzione, ID, username o display_name
+def find_member(ctx, query: str):
+    if not ctx.guild or not query:
+        return None
+    
+    clean_query = query.strip("<@!>")
+    
+    if clean_query.isdigit():
+        member = ctx.guild.get_member(int(clean_query))
+        if member:
+            return member
+            
+    q_lower = query.lower()
+    for m in ctx.guild.members:
+        if (m.name.lower() == q_lower or 
+            m.display_name.lower() == q_lower or 
+            (m.global_name and m.global_name.lower() == q_lower)):
+            return m
+            
+    for m in ctx.guild.members:
+        if (q_lower in m.name.lower() or 
+            q_lower in m.display_name.lower() or 
+            (m.global_name and q_lower in m.global_name.lower())):
+            return m
+            
+    return None
+
+# 1. COMANDO PER VEDERE I CODICI (!codes)
 @bot.command(name="codes")
 async def codes(ctx, edition: str = None, stage: str = None):
     data = load_json("data.json")
@@ -140,7 +166,7 @@ async def submit(ctx, edition: str, *args):
     edition = edition.lower()
     
     if edition not in data:
-        await ctx.send(f"❌ Edition not found!")
+        await ctx.send("❌ Edition not found!")
         return
 
     ed_data = data[edition]
@@ -158,7 +184,7 @@ async def submit(ctx, edition: str, *args):
         songs = get_songs_for_edition_stage(data, edition, None)
 
     if not songs:
-        await ctx.send(f"❌ Invalid edition or stage configuration.")
+        await ctx.send("❌ Invalid edition or stage configuration.")
         return
 
     total_songs = len(songs)
@@ -297,21 +323,28 @@ async def winners(ctx):
 
     await ctx.send(text)
 
-# 5. COMANDO VINCITORI PERSONALI (!pwinners)
+# 5. COMANDO VINCITORI PERSONALI (!pwinners oppure !pwinners username)
 @bot.command(name="pwinners")
-async def pwinners(ctx):
+async def pwinners(ctx, *, user_query: str = None):
+    if user_query:
+        target_user = find_member(ctx, user_query)
+        if not target_user:
+            await ctx.send(f"❌ User `{user_query}` not found in this server!")
+            return
+    else:
+        target_user = ctx.author
+
     data = load_json("data.json")
     if not data:
         await ctx.send("📭 No editions available.")
         return
 
-    user_id = str(ctx.author.id)
-    text = f"👑 **Personal Winners for {ctx.author.display_name}:**\n"
+    user_id = str(target_user.id)
+    text = f"👑 **Personal Winners for {target_user.display_name}:**\n"
     found_any = False
 
     for edition, ed_data in data.items():
         if isinstance(ed_data, dict):
-            # Per le edizioni a serate, considera la finale o il generale
             db_key = edition
             songs = get_songs_for_edition_stage(data, edition, None)
             category_votes = get_votes_for_key(db_key)
@@ -328,7 +361,6 @@ async def pwinners(ctx):
         if category_votes and user_id in category_votes and songs:
             user_numbers = category_votes[user_id]
             if user_numbers:
-                # La prima posizione nella classifica personale dell'utente (assegna 12 punti)
                 top_song_num = user_numbers[0]
                 if top_song_num <= len(songs):
                     favorite_song = songs[top_song_num - 1]
@@ -336,18 +368,43 @@ async def pwinners(ctx):
                     found_any = True
 
     if not found_any:
-        text = f"📭 {ctx.author.display_name}, you haven't submitted any rankings yet!"
+        text = f"📭 {target_user.display_name} hasn't submitted any rankings yet!"
 
     await ctx.send(text)
 
-# 6. COMANDO CLASSIFICA PERSONALE (!view)
+# 6. COMANDO CLASSIFICA PERSONALE (!view gsc1 [utente] oppure !view gsc4 sf1 [utente])
 @bot.command(name="view")
-async def view_edition(ctx, edition: str, stage: str = None):
+async def view_edition(ctx, edition: str, *args):
     data = load_json("data.json")
     edition = edition.lower()
 
+    if edition not in data:
+        await ctx.send("❌ Edition not found!")
+        return
+
+    ed_data = data[edition]
+    possible_stages = list(ed_data.keys()) if isinstance(ed_data, dict) else []
+
+    stage = None
+    user_query = None
+
+    if args:
+        if possible_stages and args[0].lower() in possible_stages:
+            stage = args[0].lower()
+            if len(args) > 1:
+                user_query = " ".join(args[1:])
+        else:
+            user_query = " ".join(args)
+
+    if user_query:
+        target_user = find_member(ctx, user_query)
+        if not target_user:
+            await ctx.send(f"❌ User `{user_query}` not found in this server!")
+            return
+    else:
+        target_user = ctx.author
+
     if stage:
-        stage = stage.lower()
         db_key = f"{edition}_{stage}"
         songs = get_songs_for_edition_stage(data, edition, stage)
     else:
@@ -359,14 +416,14 @@ async def view_edition(ctx, edition: str, stage: str = None):
         return
 
     category_votes = get_votes_for_key(db_key)
-    user_id = str(ctx.author.id)
+    user_id = str(target_user.id)
 
     if not category_votes or user_id not in category_votes:
-        await ctx.send(f"📭 You haven't submitted a ranking for `{db_key}` yet!")
+        await ctx.send(f"📭 {target_user.display_name} hasn't submitted a ranking for `{db_key}` yet!")
         return
 
     user_numbers = category_votes[user_id]
-    summary = f"📋 **Your ranking for `{db_key}`:**\n"
+    summary = f"📋 **{target_user.display_name}'s ranking for `{db_key}`:**\n"
     for pos, num in enumerate(user_numbers):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
         if num <= len(songs):
