@@ -116,6 +116,19 @@
       "se - :flag_se: Scarlet - Circus X",
       "gb - :flag_gb: The Horne Section - Grandaddy",
       "us - :flag_us: Violet Grohl - Bug in the cake"
+    ],
+    "sf2": [
+      "ca - :flag_ca: Respire - Cicatrice",
+      "gr - :flag_gr: Stavento & Helena Paparizou - Stin akri tou kosmou",
+      "hu - :flag_hu: Hepi & Benisso - Jobb kell",
+      "lt - :flag_lt: SHWR - Contact!",
+      "mt - :flag_mt: Denise - Trophy",
+      "mx - :flag_mx: Michl - Die trying",
+      "mc - :flag_mc: Suzane - Champagne",
+      "nl - :flag_nl: Stefania - Bliksem",
+      "no - :flag_no: KEiiNO - Monument",
+      "es - :flag_es: Els Pets - S'ha acabat",
+      "ua - :flag_ua: Onuka - Zenit"
     ]
   }
 }
