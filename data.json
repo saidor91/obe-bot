@@ -129,6 +129,23 @@
       "no - :flag_no: KEiiNO - Monument",
       "es - :flag_es: Els Pets - S'ha acabat",
       "ua - :flag_ua: Onuka - Zenit"
+    ],
+    "final": [
+      "fi - :flag_fi: Goldielocks - Made of",
+      "fr - :flag_fr: Barbara Pravi - Bravo",
+      "hu - :flag_hu: Hepi & Benisso - Jobb kell",
+      "is - :flag_is: Fire Saga - Husavik/My hometown",
+      "lt - :flag_lt: SHWR - Contact!",
+      "lu - :flag_lu: ShiroKuro - Eye to eye",
+      "mt - :flag_mt: Denise - Trophy",
+      "mc - :flag_mc: Suzane - Champagne",
+      "nl - :flag_nl: Stefania - Bliksem",
+      "no - :flag_no: KEiiNO - Monument",
+      "ro - :flag_ro: HVNDS & Dora Gaitanovici - Cel mai dulce blestem",
+      "sk - :flag_sk: Bod Omylu - Hodinový hotel",
+      "se - :flag_se: Scarlet - Circus X",
+      "ua - :flag_ua: Onuka - Zenit",
+      "us - :flag_us: Violet Grohl - Bug in the cake"
     ]
   }
 }
