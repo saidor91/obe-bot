@@ -247,4 +247,4 @@ async def winners(ctx):
 
     for edition, ed_data in data.items():
         if isinstance(ed_data, dict):
-            category_votes = get_votes_for_key(edition
+            category_votes = get_votes_for_key(edition)
