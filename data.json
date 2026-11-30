@@ -162,6 +162,21 @@
       "ro - :flag_ro: Delia - Da, mama",
       "se - :flag_se: Smash into Pieces & Jay Smith - Boomerang",
       "ua - :flag_ua: Jamala - Крила"
+    ],
+    "sf2": [
+      "bg - :flag_bg: Miro - Губя контрол когато",
+      "cn - :flag_cn: Chopstick Brothers - Little apple",
+      "dk - :flag_dk: Christopher - Orbit",
+      "de - :flag_de: Ikkimel - WHO'S THAT",
+      "gr - :flag_gr: Helena Paparizou - Survivor",
+      "hu - :flag_hu: Dánielfy - Mammamia",
+      "ie - :flag_ie: The Cranberries - Promises",
+      "it - :flag_it: Pinguini Tattici Nucleari - Ringo Starr",
+      "mc - :flag_mc: Yseult - Indélébile",
+      "pt - :flag_pt: HENKA - I wanna destroy U",
+      "sk - :flag_sk: Hrdza - Beťar ďivka",
+      "ch - :flag_ch: To Athena - Fäschtmol",
+      "us - :flag_us: King Kyote - Get out alive"
     ]
   }
 }
