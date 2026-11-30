@@ -100,17 +100,16 @@ def get_country_display(code: str) -> str:
     return f"{flag} **{name}**"
 
 def format_song_with_flag(song_entry: str) -> str:
-    """Sostituisce il prefisso 'XX :flag_xx:' o 'XX -' con '🇮🇹 Italy - Artista - Canzone'."""
+    """Rimuove completamente qualsiasi residuo di flag_xx e restituisce '[Bandiera] Nome Paese - Artista - Canzone'."""
     code = song_entry[:2].upper()
     country_display = get_country_display(code)
     rest = song_entry[2:].strip()
 
-    # Rimuove eventuali tag emoji testuali tipo ':flag_it:' presenti nel data.json
-    if rest.startswith(":flag_") and ":" in rest[6:]:
-        end_idx = rest.find(":", 6)
-        rest = rest[end_idx + 1:].strip()
-
-    rest = rest.lstrip(" -:")
+    # Rimuove prefissi come '- flag_xx:' oppure 'flag_xx:'
+    import re
+    rest = re.sub(r'[-–—]?\s*flag_[a-z]{2}\s*[:\-]?\s*', '', rest, flags=re.IGNORECASE)
+    rest = rest.lstrip(" -:–—")
+    
     return f"{country_display} - {rest}"
 
 def load_json(filename):
@@ -225,7 +224,8 @@ async def codes(ctx, edition: str = None, stage: str = None):
 
     text = f"🎶 **Participants for `{key_name}` ({len(songs)} total):**\n"
     for i, song in enumerate(songs, start=1):
-        text += f"**{i}.** {song}\n"
+        formatted_song = format_song_with_flag(song)
+        text += f"**{i}.** {formatted_song}\n"
         if len(text) > 1900:
             text += "\n*(...and many more!)*"
             break
@@ -239,7 +239,7 @@ async def submit(ctx, edition: str, *args):
     edition = edition.lower()
     
     if edition not in data:
-        await ctx.send("❌ Edition not found!")
+        await ctx.send(f"❌ Edition not found!")
         return
 
     ed_data = data[edition]
@@ -257,7 +257,7 @@ async def submit(ctx, edition: str, *args):
         songs = get_songs_for_edition_stage(data, edition, None)
 
     if not songs:
-        await ctx.send("❌ Invalid edition or stage configuration.")
+        await ctx.send(f"❌ Invalid edition or stage configuration.")
         return
 
     total_songs = len(songs)
