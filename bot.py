@@ -100,11 +100,18 @@ def get_country_display(code: str) -> str:
     return f"{flag} **{name}**"
 
 def format_song_with_flag(song_entry: str) -> str:
-    """Trasforma 'IT - Artista - Canzone' o 'IT Artista - Canzone' in '🇮🇹 Artista - Canzone'."""
+    """Sostituisce il prefisso 'XX :flag_xx:' o 'XX -' con '🇮🇹 Italy - Artista - Canzone'."""
     code = song_entry[:2].upper()
-    flag = get_flag_emoji(code)
-    rest = song_entry[2:].lstrip(" -:")
-    return f"{flag} {rest}"
+    country_display = get_country_display(code)
+    rest = song_entry[2:].strip()
+
+    # Rimuove eventuali tag emoji testuali tipo ':flag_it:' presenti nel data.json
+    if rest.startswith(":flag_") and ":" in rest[6:]:
+        end_idx = rest.find(":", 6)
+        rest = rest[end_idx + 1:].strip()
+
+    rest = rest.lstrip(" -:")
+    return f"{country_display} - {rest}"
 
 def load_json(filename):
     if os.path.exists(filename):
