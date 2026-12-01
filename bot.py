@@ -2,6 +2,7 @@ import discord
 from discord.ext import commands
 import json
 import os
+import re
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pymongo import MongoClient
@@ -22,25 +23,23 @@ def run_server():
     server = HTTPServer(("0.0.0.0", port), HealthCheckHandler)
     server.serve_forever()
 
-# Avvia il server in background
 threading.Thread(target=run_server, daemon=True).start()
 
 intents = discord.Intents.default()
 intents.message_content = True
-intents.members = True  # Necessario per cercare gli utenti tramite username o nickname
+intents.members = True
 
 bot = commands.Bot(command_prefix="!", intents=intents)
 
-# Connessione a MongoDB Atlas tramite variabile d'ambiente
+# Connessione a MongoDB Atlas
 MONGO_URI = os.getenv("MONGO_URI")
 client = MongoClient(MONGO_URI)
 db = client["globalvision_db"]
 votes_collection = db["votes"]
+settings_collection = db["settings"]
 
-# Punti Globalvision standard per la top 10
 ESC_POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1]
 
-# Dizionario codici ISO -> Nome completo della nazione
 COUNTRY_NAMES = {
     "AD": "Andorra", "AE": "United Arab Emirates", "AF": "Afghanistan", "AG": "Antigua and Barbuda",
     "AL": "Albania", "AM": "Armenia", "AO": "Angola", "AR": "Argentina", "AT": "Austria",
@@ -99,18 +98,32 @@ def get_country_display(code: str) -> str:
     name = COUNTRY_NAMES.get(code, code)
     return f"{flag} **{name}**"
 
-def format_song_with_flag(song_entry: str) -> str:
-    """Rimuove completamente qualsiasi residuo di flag_xx e restituisce '[Bandiera] Nome Paese - Artista - Canzone'."""
+def parse_song_entry(song_entry: str):
     code = song_entry[:2].upper()
-    country_display = get_country_display(code)
     rest = song_entry[2:].strip()
 
-    # Rimuove prefissi come '- flag_xx:' oppure 'flag_xx:'
-    import re
-    rest = re.sub(r'[-–—]?\s*flag_[a-z]{2}\s*[:\-]?\s*', '', rest, flags=re.IGNORECASE)
+    rest = re.sub(r'[-–—]?\s*flag_[a-z]{2}\s*[:\-]?\s*', '', rest, flags=RE_IGNORECASE if 'RE_IGNORECASE' in globals() else re.I)
     rest = rest.lstrip(" -:–—")
-    
-    return f"{country_display} - {rest}"
+
+    sender = None
+    match = re.search(r'\(([^\)]+)\)\s*$', rest)
+    if match:
+        sender = match.group(1).strip()
+        rest = rest[:match.start()].strip()
+
+    return code, rest, sender
+
+def should_show_names(user_id: str) -> bool:
+    doc = settings_collection.find_one({"user_id": user_id})
+    return bool(doc and doc.get("show_names", False))
+
+def format_song_with_flag(song_entry: str, show_names: bool = False) -> str:
+    code, song_clean, sender = parse_song_entry(song_entry)
+    country_display = get_country_display(code)
+    base = f"{country_display} - {song_clean}"
+    if show_names and sender:
+        base += f" ({sender})"
+    return base
 
 def load_json(filename):
     if os.path.exists(filename):
@@ -122,7 +135,6 @@ def load_json(filename):
 async def on_ready():
     print(f"Bot online as {bot.user}!")
 
-# Funzione per estrarre la lista delle canzoni gestendo sia le liste semplici che le serate
 def get_songs_for_edition_stage(data, edition, stage=None):
     edition = edition.lower()
     if edition not in data:
@@ -152,7 +164,6 @@ def get_votes_for_key(key):
         return doc["votes"]
     return {}
 
-# Helper per cercare un membro del server da menzione, ID, username o display_name
 def find_member(ctx, query: str):
     if not ctx.guild or not query:
         return None
@@ -179,6 +190,48 @@ def find_member(ctx, query: str):
             
     return None
 
+# COMANDO PER ATTIVARE I NOMI (!show names)
+@bot.command(name="show")
+async def show_cmd(ctx, option: str = None):
+    if option and option.lower() == "names":
+        user_id = str(ctx.author.id)
+        settings_collection.update_one(
+            {"user_id": user_id},
+            {"$set": {"show_names": True}},
+            upsert=True
+        )
+        await ctx.send("👁️ **Submitter names ON:** Ora vedrai `(Nome)` accanto alle canzoni nei comandi.")
+    else:
+        await ctx.send("ℹ️ Usa `!show names` per attivare i nomi o `!hide names` per disattivarli.")
+
+# COMANDO PER DISATTIVARE I NOMI (!hide names)
+@bot.command(name="hide")
+async def hide_cmd(ctx, option: str = None):
+    if option and option.lower() == "names":
+        user_id = str(ctx.author.id)
+        settings_collection.update_one(
+            {"user_id": user_id},
+            {"$set": {"show_names": False}},
+            upsert=True
+        )
+        await ctx.send("🙈 **Submitter names OFF:** I nomi di chi ha inviato le canzoni sono ora nascosti.")
+    else:
+        await ctx.send("ℹ️ Usa `!hide names` per nascondere i nomi.")
+
+# SUPPORTO PER (!not show names)
+@bot.command(name="not")
+async def not_cmd(ctx, *args):
+    if len(args) >= 2 and args[0].lower() == "show" and args[1].lower() == "names":
+        user_id = str(ctx.author.id)
+        settings_collection.update_one(
+            {"user_id": user_id},
+            {"$set": {"show_names": False}},
+            upsert=True
+        )
+        await ctx.send("🙈 **Submitter names OFF:** I nomi di chi ha inviato le canzoni sono ora nascosti.")
+    else:
+        await ctx.send("❌ Comando non riconosciuto.")
+
 # 1. COMANDO PER VEDERE I CODICI (!codes)
 @bot.command(name="codes")
 async def codes(ctx, edition: str = None, stage: str = None):
@@ -194,6 +247,7 @@ async def codes(ctx, edition: str = None, stage: str = None):
         return
 
     ed_data = data[edition]
+    show_names = should_show_names(str(ctx.author.id))
     
     if stage:
         stage = stage.lower()
@@ -224,8 +278,9 @@ async def codes(ctx, edition: str = None, stage: str = None):
 
     text = f"🎶 **Participants for `{key_name}` ({len(songs)} total):**\n"
     for i, song in enumerate(songs, start=1):
-        formatted_song = format_song_with_flag(song)
-        text += f"**{i}.** {formatted_song}\n"
+        code = song[:2].upper()
+        formatted_song = format_song_with_flag(song, show_names)
+        text += f"**{i}.** `{code}` {formatted_song}\n"
         if len(text) > 1900:
             text += "\n*(...and many more!)*"
             break
@@ -279,6 +334,7 @@ async def submit(ctx, edition: str, *args):
 
     numbers = [code_to_index[c] + 1 for c in clean_codes]
     user_id = str(ctx.author.id)
+    show_names = should_show_names(user_id)
 
     votes_collection.update_one(
         {"category": db_key},
@@ -307,7 +363,7 @@ async def submit(ctx, edition: str, *args):
     for pos, num in enumerate(numbers):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
         if num <= len(songs):
-            formatted_entry = format_song_with_flag(songs[num - 1])
+            formatted_entry = format_song_with_flag(songs[num - 1], show_names)
             summary += f"**{pos + 1}.** {formatted_entry} — **{points} pts**\n"
         if len(summary) > 1900:
             summary += "\n*(...truncated)*"
@@ -346,10 +402,11 @@ async def global_cmd(ctx, edition: str, stage: str = None):
                 scores[voted_song] += ESC_POINTS[pos]
 
     sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+    show_names = should_show_names(str(ctx.author.id))
 
     result = f"🏆 **Global Leaderboard - `{db_key}`** ({len(category_votes)} voters):\n"
     for pos, (song, points) in enumerate(sorted_ranking, start=1):
-        formatted_entry = format_song_with_flag(song)
+        formatted_entry = format_song_with_flag(song, show_names)
         result += f"**{pos}.** {formatted_entry} — **{points} pts**\n"
         if len(result) > 1900:
             result += "\n*(...truncated)*"
@@ -357,9 +414,21 @@ async def global_cmd(ctx, edition: str, stage: str = None):
 
     await ctx.send(result)
 
-# 3b. COMANDO BIAS PERSONALE DELLE NAZIONI (!bias oppure !bias username)
+# 3b. COMANDO BIAS PERSONALE (!bias oppure !bias user)
 @bot.command(name="bias")
-async def bias_cmd(ctx, *, user_query: str = None):
+async def bias_cmd(ctx, *, args: str = None):
+    mode = "country"
+    user_query = None
+
+    if args:
+        parts = args.strip().split(None, 1)
+        if parts[0].lower() == "user":
+            mode = "user"
+            if len(parts) > 1:
+                user_query = parts[1]
+        else:
+            user_query = args.strip()
+
     if user_query:
         target_user = find_member(ctx, user_query)
         if not target_user:
@@ -374,7 +443,7 @@ async def bias_cmd(ctx, *, user_query: str = None):
         return
 
     user_id = str(target_user.id)
-    country_percentages = {}
+    percentages_map = {}
 
     for edition, ed_data in data.items():
         if isinstance(ed_data, dict):
@@ -400,28 +469,40 @@ async def bias_cmd(ctx, *, user_query: str = None):
             for rank_idx, num in enumerate(user_numbers):
                 if num <= len(songs):
                     song_entry = songs[num - 1]
-                    country_code = song_entry[:2].upper()
+                    code, _, sender = parse_song_entry(song_entry)
                     pct = 100.0 * (total_songs - 1 - rank_idx) / (total_songs - 1)
-                    
-                    if country_code not in country_percentages:
-                        country_percentages[country_code] = []
-                    country_percentages[country_code].append(pct)
 
-    if not country_percentages:
-        await ctx.send(f"📭 {target_user.display_name} hasn't submitted any rankings yet!")
+                    if mode == "country":
+                        key = code
+                    else:
+                        if not sender:
+                            continue
+                        key = sender
+
+                    if key not in percentages_map:
+                        percentages_map[key] = []
+                    percentages_map[key].append(pct)
+
+    if not percentages_map:
+        if mode == "user":
+            await ctx.send(f"📭 No submitter data found for {target_user.display_name}'s rankings (make sure songs in `data.json` have `(Username)`).")
+        else:
+            await ctx.send(f"📭 {target_user.display_name} hasn't submitted any rankings yet!")
         return
 
-    country_bias = {}
-    for code, pcts in country_percentages.items():
-        country_bias[code] = (sum(pcts) / len(pcts), len(pcts))
+    bias_averages = {}
+    for key, pcts in percentages_map.items():
+        bias_averages[key] = (sum(pcts) / len(pcts), len(pcts))
 
-    sorted_bias = sorted(country_bias.items(), key=lambda x: x[1][0], reverse=True)
+    sorted_bias = sorted(bias_averages.items(), key=lambda x: x[1][0], reverse=True)
 
-    result = f"📊 **Country Bias Ranking for {target_user.display_name}** (Average % across editions):\n"
-    for pos, (code, (avg_pct, count)) in enumerate(sorted_bias, start=1):
+    title_type = "User Bias Ranking" if mode == "user" else "Country Bias Ranking"
+    result = f"📊 **{title_type} for {target_user.display_name}** (Average % across editions):\n"
+
+    for pos, (key, (avg_pct, count)) in enumerate(sorted_bias, start=1):
         ed_label = "edition" if count == 1 else "editions"
-        country_label = get_country_display(code)
-        result += f"**{pos}.** {country_label} — **{avg_pct:.1f}%** *({count} {ed_label})*\n"
+        display_label = get_country_display(key) if mode == "country" else f"👤 **{key}**"
+        result += f"**{pos}.** {display_label} — **{avg_pct:.1f}%** *({count} {ed_label})*\n"
         if len(result) > 1900:
             result += "\n*(...truncated)*"
             break
@@ -436,6 +517,7 @@ async def winners(ctx):
         await ctx.send("📭 No editions available.")
         return
 
+    show_names = should_show_names(str(ctx.author.id))
     text = "👑 **Globalvision Winners:**\n"
     found_winner = False
 
@@ -461,7 +543,7 @@ async def winners(ctx):
             sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
             if sorted_ranking:
                 winner_song, winner_pts = sorted_ranking[0]
-                formatted_winner = format_song_with_flag(winner_song)
+                formatted_winner = format_song_with_flag(winner_song, show_names)
                 text += f"• **{edition.upper()}**: {formatted_winner} (**{winner_pts} pts**)\n"
                 found_winner = True
 
@@ -486,6 +568,7 @@ async def pwinners(ctx, *, user_query: str = None):
         await ctx.send("📭 No editions available.")
         return
 
+    show_names = should_show_names(str(ctx.author.id))
     user_id = str(target_user.id)
     text = f"👑 **Personal Winners for {target_user.display_name}:**\n"
     found_any = False
@@ -510,7 +593,7 @@ async def pwinners(ctx, *, user_query: str = None):
             if user_numbers:
                 top_song_num = user_numbers[0]
                 if top_song_num <= len(songs):
-                    formatted_favorite = format_song_with_flag(songs[top_song_num - 1])
+                    formatted_favorite = format_song_with_flag(songs[top_song_num - 1], show_names)
                     text += f"• **{edition.upper()}**: {formatted_favorite} (**12 pts**)\n"
                     found_any = True
 
@@ -569,12 +652,13 @@ async def view_edition(ctx, edition: str, *args):
         await ctx.send(f"📭 {target_user.display_name} hasn't submitted a ranking for `{db_key}` yet!")
         return
 
+    show_names = should_show_names(str(ctx.author.id))
     user_numbers = category_votes[user_id]
     summary = f"📋 **{target_user.display_name}'s ranking for `{db_key}`:**\n"
     for pos, num in enumerate(user_numbers):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
         if num <= len(songs):
-            formatted_entry = format_song_with_flag(songs[num - 1])
+            formatted_entry = format_song_with_flag(songs[num - 1], show_names)
             summary += f"**{pos + 1}.** {formatted_entry} — **{points} pts**\n"
         if len(summary) > 1900:
             summary += "\n*(...truncated)*"
