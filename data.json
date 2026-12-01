@@ -255,6 +255,39 @@
       "sk - :flag_sk: Meowlau & Val - Snow",
       "se - :flag_se: Klara Almström - Där hela världen vantär",
       "ua - :flag_ua: Go_A - Kalyna"
+    ],
+    "sf2": [
+      "am - :flag_am: LADANIVA - Narek",
+      "ca - :flag_ca: Faouzia - Lost my mind in paris",
+      "ee - :flag_ee: säm & ALIKA - parasiit",
+      "fj - :flag_fj: Nicky - Veimama",
+      "fi - :flag_fi: Etta - Million dollar smile",
+      "hu - :flag_hu: Hiperkarma - Megünnepelni jó",
+      "jp - :flag_jp: Kessoku Band - Seishun complex",
+      "no - :flag_no: Leprous - From the flame",
+      "pl - :flag_pl: Roxie - Błękit",
+      "pt - :flag_pt: Ana Lua Caiano - Deixem o morto morrer",
+      "za - :flag_za: Orville Peck - Hope to die",
+      "kr - :flag_kr: WOODZ - Drowning",
+      "gb - :flag_gb: Michael Kiwanuka - You ain't the problem"
+    ],
+    "final": [
+      "am - :flag_am: LADANIVA - Narek",
+      "ca - :flag_ca: Faouzia - Lost my mind in paris",
+      "hr - :flag_hr: Baby Lasagna - IG BOY",
+      "ee - :flag_ee: säm & ALIKA - parasiit",
+      "fi - :flag_fi: Etta - Million dollar smile",
+      "de - :flag_de: Santiano - The fiddler on the deck",
+      "it - :flag_it: Benjamin Ingrosso - Look who's laughing now",
+      "mx - :flag_mx: The Warning - Kerosene",
+      "no - :flag_no: Leprous - From the flame",
+      "pl - :flag_pl: Roxie - Błękit",
+      "pt - :flag_pt: Ana Lua Caiano - Deixem o morto morrer",
+      "ro - :flag_ro: HVNDS & Delia - SUFLET",
+      "sk - :flag_sk: Meowlau & Val - Snow",
+      "kr - :flag_kr: WOODZ - Drowning",
+      "se - :flag_se: Klara Almström - Där hela världen vantär",
+      "ua - :flag_ua: Go_A - Kalyna"
     ]
   }
 }
