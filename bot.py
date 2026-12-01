@@ -509,31 +509,54 @@ async def bias_cmd(ctx, *, args: str = None):
 
     await ctx.send(result)
 
-# 3c. COMANDO CLOG (!clog [nazione] oppure !clog user [nome]) - SOLO CLASSIFICHE TOTALI
+# 3c. COMANDO CLOG (!clog [nazione] [utente] oppure !clog user [nome] [utente])
 @bot.command(name="clog")
 async def clog_cmd(ctx, *, args: str = None):
     if not args:
-        await ctx.send("ℹ️ Utilizzo: `!clog [codice o nome nazione]` oppure `!clog user [nome mittente]`.")
+        await ctx.send("ℹ️ Utilizzo: `!clog [nazione] [@utente]` oppure `!clog user [mittente] [@utente]`.")
         return
 
-    parts = args.strip().split(None, 1)
+    parts = args.strip().split()
     mode = "country"
-    query = args.strip()
+    query = ""
+    target_user = ctx.author
 
     if parts[0].lower() == "user":
         mode = "user"
-        if len(parts) > 1:
-            query = parts[1].strip()
-        else:
+        # Rimuoviamo la parola "user"
+        remaining_parts = parts[1:]
+        if not remaining_parts:
             await ctx.send("⚠️ Specifica il nome di un mittente (es. `!clog user Mario`).")
             return
+        
+        # Controlliamo se l'ultimo argomento è un utente menzionato o cercabile
+        last_arg = remaining_parts[-1]
+        possible_user = find_member(ctx, last_arg)
+        if possible_user:
+            target_user = possible_user
+            query = " ".join(remaining_parts[:-1])
+        else:
+            query = " ".join(remaining_parts)
+    else:
+        # Modalità nazione
+        last_arg = parts[-1]
+        possible_user = find_member(ctx, last_arg)
+        if possible_user:
+            target_user = possible_user
+            query = " ".join(parts[:-1])
+        else:
+            query = " ".join(parts)
+
+    if not query:
+        await ctx.send("⚠️ Specifica una nazione o un mittente valido.")
+        return
 
     data = load_json("data.json")
     if not data:
         await ctx.send("📭 No editions available.")
         return
 
-    user_id = str(ctx.author.id)
+    user_id = str(target_user.id)
     results = []
 
     target_code = None
@@ -551,7 +574,6 @@ async def clog_cmd(ctx, *, args: str = None):
 
     # Analizza esclusivamente le classifiche totali/generali di ogni edizione
     for edition, ed_data in data.items():
-        # Determina la chiave della classifica totale/generale per questa edizione
         db_key = edition
         songs = get_songs_for_edition_stage(data, edition, None)
 
@@ -582,19 +604,19 @@ async def clog_cmd(ctx, *, args: str = None):
                 except ValueError:
                     user_rank = "?"
 
-                show_names_val = should_show_names(user_id)
+                show_names_val = should_show_names(ctx.author.id)
                 formatted_song = format_song_with_flag(song_entry, show_names_val)
                 results.append((edition.upper(), formatted_song, user_rank, total_songs))
 
     if not results:
         if mode == "country":
-            await ctx.send(f"📭 Nessun risultato trovato per la nazione `{query}` nelle tue classifiche totali.")
+            await ctx.send(f"📭 Nessun risultato trovato per la nazione `{query}` nelle classifiche di {target_user.display_name}.")
         else:
-            await ctx.send(f"📭 Nessun risultato trovato per il mittente `{query}` nelle tue classifiche totali.")
+            await ctx.send(f"📭 Nessun risultato trovato per il mittente `{query}` nelle classifiche di {target_user.display_name}.")
         return
 
-    header_label = f"Country Log (Total Rankings): {query.upper()}" if mode == "country" else f"User Log (Total Rankings): {query}"
-    output = f"📜 **{header_label} (per {ctx.author.display_name}):**\n"
+    header_label = f"Country Log (Total): {query.upper()}" if mode == "country" else f"User Log (Total): {query}"
+    output = f"📜 **{header_label} (per {target_user.display_name}):**\n"
 
     for ed, song_str, rank, total in results:
         output += f"• **{ed}**: {song_str} — **{rank}° / {total}**\n"
