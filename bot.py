@@ -102,7 +102,7 @@ def parse_song_entry(song_entry: str):
     code = song_entry[:2].upper()
     rest = song_entry[2:].strip()
 
-    rest = re.sub(r'[-–—]?\s*flag_[a-z]{2}\s*[:\-]?\s*', '', rest, flags=RE_IGNORECASE if 'RE_IGNORECASE' in globals() else re.I)
+    rest = re.sub(r'[-–—]?\s*flag_[a-z]{2}\s*[:\-]?\s*', '', rest, flags=re.I)
     rest = rest.lstrip(" -:–—")
 
     sender = None
@@ -185,7 +185,7 @@ def find_member(ctx, query: str):
     for m in ctx.guild.members:
         if (q_lower in m.name.lower() or 
             q_lower in m.display_name.lower() or 
-            (m.global_name and q_lower in m.global_name.lower())):
+            (q_lower in m.global_name.lower() if m.global_name else False)):
             return m
             
     return None
@@ -294,7 +294,7 @@ async def submit(ctx, edition: str, *args):
     edition = edition.lower()
     
     if edition not in data:
-        await ctx.send(f"❌ Edition not found!")
+        await ctx.send("❌ Edition not found!")
         return
 
     ed_data = data[edition]
@@ -312,7 +312,7 @@ async def submit(ctx, edition: str, *args):
         songs = get_songs_for_edition_stage(data, edition, None)
 
     if not songs:
-        await ctx.send(f"❌ Invalid edition or stage configuration.")
+        await ctx.send("❌ Invalid edition or stage configuration.")
         return
 
     total_songs = len(songs)
@@ -508,6 +508,119 @@ async def bias_cmd(ctx, *, args: str = None):
             break
 
     await ctx.send(result)
+
+# 3c. COMANDO CLOG (!clog [nazione] oppure !clog user [nome])
+@bot.command(name="clog")
+async def clog_cmd(ctx, *, args: str = None):
+    if not args:
+        await ctx.send("ℹ️ Utilizzo: `!clog [codice o nome nazione]` oppure `!clog user [nome mittente]`.")
+        return
+
+    parts = args.strip().split(None, 1)
+    mode = "country"
+    query = args.strip()
+
+    if parts[0].lower() == "user":
+        mode = "user"
+        if len(parts) > 1:
+            query = parts[1].strip()
+        else:
+            await ctx.send("⚠️ Specifica il nome di un mittente (es. `!clog user Mario`).")
+            return
+
+    data = load_json("data.json")
+    if not data:
+        await ctx.send("📭 No editions available.")
+        return
+
+    user_id = str(ctx.author.id)
+    results = []
+
+    # Se mode == "country", normalizziamo la query (codice 2 lettere o nome completo)
+    target_code = None
+    target_country_name = None
+    if mode == "country":
+        q_upper = query.upper()
+        if len(q_upper) == 2 and q_upper in COUNTRY_NAMES:
+            target_code = q_upper
+        else:
+            # Cerca nel dizionario per nome completo
+            for code, name in COUNTRY_NAMES.items():
+                if name.lower() == query.lower():
+                    target_code = code
+                    target_country_name = name
+                    break
+            if not target_code:
+                # Fallback: prova a vedere se matcha i primi 2 caratteri o una sottostringa
+                target_code = q_upper[:2]
+
+    # Scansiona tutte le edizioni e categorie votate dall'utente
+    for edition, ed_data in data.items():
+        categories_to_check = []
+        if isinstance(ed_data, dict):
+            for stage in ed_data.keys():
+                categories_to_check.append(f"{edition}_{stage}")
+            if f"{edition}_final" not in categories_to_check:
+                categories_to_check.append(f"{edition}_final")
+            categories_to_check.append(edition)
+        else:
+            categories_to_check.append(edition)
+
+        for cat_key in categories_to_check:
+            category_votes = get_votes_for_key(cat_key)
+            if not category_votes or user_id not in category_votes:
+                continue
+
+            stage_name = cat_key.replace(f"{edition}_", "") if "_" in cat_key and cat_key != edition else "general"
+            songs = get_songs_for_edition_stage(data, edition, stage_name if stage_name != "general" else None)
+            if not songs:
+                continue
+
+            user_numbers = category_votes[user_id]
+            total_songs = len(songs)
+
+            # Cerca le canzoni che corrispondono al criterio nella lista di questa edizione/serata
+            for global_idx, song_entry in enumerate(songs):
+                code, song_clean, sender = parse_song_entry(song_entry)
+
+                matched = False
+                if mode == "country":
+                    if code == target_code:
+                        matched = True
+                else:
+                    if sender and sender.lower() == query.lower():
+                        matched = True
+
+                if matched:
+                    # Trova la posizione in cui l'utente l'ha classificata
+                    # user_numbers contiene gli indici 1-based delle canzoni votate dall'utente
+                    try:
+                        user_rank = user_numbers.index(global_idx + 1) + 1
+                    except ValueError:
+                        user_rank = "?"
+
+                    show_names_val = should_show_names(user_id)
+                    formatted_song = format_song_with_flag(song_entry, show_names_val)
+                    results.append((edition.upper(), stage_name.upper(), formatted_song, user_rank, total_songs))
+
+    if not results:
+        if mode == "country":
+            await ctx.send(f"📭 Nessun risultato trovato per la nazione `{query}` nelle tue classifiche.")
+        else:
+            await ctx.send(f"📭 Nessun risultato trovato per il mittente `{query}` nelle tue classifiche.")
+        return
+
+    header_label = f"Country Log: {query.upper()}" if mode == "country" else f"User Log: {query}"
+    output = f"📜 **{header_label} (per {ctx.author.display_name}):**\n"
+
+    for ed, stg, song_str, rank, total in results:
+        stage_str = f" [{stg}]" if stg != "GENERAL" else ""
+        output += f"• **{ed}**{stage_str}: {song_str} — **{rank}° / {total}**\n"
+        if len(output) > 1900:
+            output += "\n*(...truncated)*"
+            break
+
+    await ctx.send(output)
 
 # 4. COMANDO LISTA VINCITORI GLOBALI (!winners)
 @bot.command(name="winners")
