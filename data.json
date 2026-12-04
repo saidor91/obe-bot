@@ -305,6 +305,38 @@
       "no - :flag_no: Frode Vassel - Black flowers (Sucki)",
       "ro - :flag_ro: E-an-na - Și cu asta basta (Andrei)",
       "es - :flag_es: Huntza - ODOLETAN (Beni)"
+    ],
+    "sf2": [
+      "am - :flag_am: Tiezerk - SUT (Al)",
+      "bt - :flag_bt: Karma Drupchu - Pha yuel (Crow)",
+      "hr - :flag_hr: Peki & Miach - Tika taka (Zakaria)",
+      "dk - :flag_dk: MYRKUR - The serpent (Leo)",
+      "ee - :flag_ee: ELYSA - Nii sind ootan (Maast)",
+      "de - :flag_de: die Ärzte - Lied vom scheitern (Minus)",
+      "gr - :flag_gr: Greekazo, Adaam, Z.E. & Naod - LA LIGA (Sauna)",
+      "ml - :flag_ml: Lamomali - Totem (Merry)",
+      "ps - :flag_ps: Eric Saade - Every minute (Richi)",
+      "sk - :flag_sk: Bod Omylu - Zbohom (Audicesian)",
+      "se - :flag_se: SCARLET - Sweet n' psycho (Adde)",
+      "gb - :flag_gb: Cat Burns - go (Zak)",
+      "us - :flag_us: Dead Poet Society - Running in circles (Gabri)"
+    ],
+    "final": [
+      "am - :flag_am: Tiezerk - SUT (Al)",
+      "bt - :flag_bt: Karma Drupchu - Pha yuel (Crow)",
+      "bg - :flag_bg: Poli Genova - Спомени (Chomsky)",
+      "ca - :flag_ca: Freeze The Fall - Hypothermia (Andrea)",
+      "dk - :flag_dk: MYRKUR - The serpent (Leo)",
+      "fi - :flag_fi: Sara Siipola - Paskana (Igor)",
+      "ie - :flag_ie: Florence Road - Storm warnings (Sherb)",
+      "it - :flag_it: Lo Stato Sociale - Una vita in vacanza (Saidor)",
+      "mc - :flag_mc: Superbus - Addictions (Alex)",
+      "ps - :flag_ps: Eric Saade - Every minute (Richi)",
+      "ro - :flag_ro: E-an-na - Și cu asta basta (Andrei)",
+      "sk - :flag_sk: Bod Omylu - Zbohom (Audicesian)",
+      "es - :flag_es: Huntza - ODOLETAN (Beni)",
+      "se - :flag_se: SCARLET - Sweet n' psycho (Adde)",
+      "us - :flag_us: Dead Poet Society - Running in circles (Gabri)"
     ]
   }
 }
