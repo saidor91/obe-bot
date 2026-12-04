@@ -100,13 +100,19 @@ def get_country_display(code: str) -> str:
 
 def format_edition_name(raw_key: str) -> str:
     parts = raw_key.split("_")
-    ed_raw = parts[0]
-    match = re.search(r'\d+', ed_raw)
-    ed_num = match.group() if match else ed_raw.upper()
-    formatted = f"Globalvision {ed_num}"
+    ed_raw = parts[0].lower()
+    
+    if "duos" in ed_raw:
+        formatted = "Globalvision Duos"
+    else:
+        match = re.search(r'\d+', ed_raw)
+        ed_num = match.group() if match else ed_raw.upper()
+        formatted = f"Globalvision {ed_num}"
+        
     if len(parts) > 1:
         stage_name = parts[1].capitalize()
         formatted += f" ({stage_name})"
+        
     return formatted
 
 def parse_song_entry(song_entry: str):
