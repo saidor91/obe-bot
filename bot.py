@@ -125,6 +125,18 @@ def format_song_with_flag(song_entry: str, show_names: bool = False) -> str:
         base += f" ({sender})"
     return base
 
+async def send_chunked_message(ctx, header: str, lines: list):
+    """Invia liste lunghe suddividendole in più messaggi sotto i 2000 caratteri senza troncare righe."""
+    current_msg = header
+    for line in lines:
+        if len(current_msg) + len(line) > 1950:
+            await ctx.send(current_msg)
+            current_msg = line
+        else:
+            current_msg += line
+    if current_msg.strip():
+        await ctx.send(current_msg)
+
 def load_json(filename):
     if os.path.exists(filename):
         with open(filename, "r", encoding="utf-8-sig") as f:
@@ -285,23 +297,20 @@ async def codes(ctx, edition: str = None, stage: str = None):
             songs = ed_data
             key_name = edition
 
-    # Ordinamento alfabetico in base al nome completo della nazione
     def get_sort_key(song_entry):
         code, _, _ = parse_song_entry(song_entry)
         return COUNTRY_NAMES.get(code, code)
 
     sorted_songs = sorted(songs, key=get_sort_key)
 
-    text = f"🎶 **Participants for `{key_name}` ({len(sorted_songs)} total - Alphabetical):**\n"
+    header = f"🎶 **Participants for `{key_name}` ({len(sorted_songs)} total - Alphabetical):**\n"
+    lines = []
     for i, song in enumerate(sorted_songs, start=1):
         code, _, _ = parse_song_entry(song)
         formatted_song = format_song_with_flag(song, show_names)
-        text += f"**{i}.** `{code}` {formatted_song}\n"
-        if len(text) > 1900:
-            text += "\n*(...and many more!)*"
-            break
+        lines.append(f"**{i}.** `{code}` {formatted_song}\n")
     
-    await ctx.send(text)
+    await send_chunked_message(ctx, header, lines)
 
 # 2. COMANDO PER INVIARE LA CLASSIFICA (!submit)
 @bot.command(name="submit")
@@ -310,7 +319,7 @@ async def submit(ctx, edition: str, *args):
     edition = edition.lower()
     
     if edition not in data:
-        await ctx.send(f"❌ Edition not found!")
+        await ctx.send("❌ Edition not found!")
         return
 
     ed_data = data[edition]
@@ -328,7 +337,7 @@ async def submit(ctx, edition: str, *args):
         songs = get_songs_for_edition_stage(data, edition, None)
 
     if not songs:
-        await ctx.send(f"❌ Invalid edition or stage configuration.")
+        await ctx.send("❌ Invalid edition or stage configuration.")
         return
 
     total_songs = len(songs)
@@ -375,17 +384,15 @@ async def submit(ctx, edition: str, *args):
                     upsert=True
                 )
 
-    summary = f"✅ **Ranking saved for {ctx.author.display_name} in `{db_key}`:**\n"
+    header = f"✅ **Ranking saved for {ctx.author.display_name} in `{db_key}`:**\n"
+    lines = []
     for pos, num in enumerate(numbers):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
         if num <= len(songs):
             formatted_entry = format_song_with_flag(songs[num - 1], show_names)
-            summary += f"**{pos + 1}.** {formatted_entry} — **{points} pts**\n"
-        if len(summary) > 1900:
-            summary += "\n*(...truncated)*"
-            break
+            lines.append(f"**{pos + 1}.** {formatted_entry} — **{points} pts**\n")
     
-    await ctx.send(summary)
+    await send_chunked_message(ctx, header, lines)
 
 # 3. COMANDO PER LA CLASSIFICA GLOBALE (!global)
 @bot.command(name="global", aliases=["top"])
@@ -420,15 +427,13 @@ async def global_cmd(ctx, edition: str, stage: str = None):
     sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
     show_names = should_show_names(str(ctx.author.id))
 
-    result = f"🏆 **Global Leaderboard - `{db_key}`** ({len(category_votes)} voters):\n"
+    header = f"🏆 **Global Leaderboard - `{db_key}`** ({len(category_votes)} voters):\n"
+    lines = []
     for pos, (song, points) in enumerate(sorted_ranking, start=1):
         formatted_entry = format_song_with_flag(song, show_names)
-        result += f"**{pos}.** {formatted_entry} — **{points} pts**\n"
-        if len(result) > 1900:
-            result += "\n*(...truncated)*"
-            break
+        lines.append(f"**{pos}.** {formatted_entry} — **{points} pts**\n")
 
-    await ctx.send(result)
+    await send_chunked_message(ctx, header, lines)
 
 # 3b. COMANDO BIAS PERSONALE (!bias oppure !bias user)
 @bot.command(name="bias")
@@ -513,17 +518,15 @@ async def bias_cmd(ctx, *, args: str = None):
     sorted_bias = sorted(bias_averages.items(), key=lambda x: x[1][0], reverse=True)
 
     title_type = "User Bias Ranking" if mode == "user" else "Country Bias Ranking"
-    result = f"📊 **{title_type} for {target_user.display_name}** (Average % across editions):\n"
+    header = f"📊 **{title_type} for {target_user.display_name}** (Average % across editions):\n"
+    lines = []
 
     for pos, (key, (avg_pct, count)) in enumerate(sorted_bias, start=1):
         ed_label = "edition" if count == 1 else "editions"
         display_label = get_country_display(key) if mode == "country" else f"👤 **{key}**"
-        result += f"**{pos}.** {display_label} — **{avg_pct:.1f}%** *({count} {ed_label})*\n"
-        if len(result) > 1900:
-            result += "\n*(...truncated)*"
-            break
+        lines.append(f"**{pos}.** {display_label} — **{avg_pct:.1f}%** *({count} {ed_label})*\n")
 
-    await ctx.send(result)
+    await send_chunked_message(ctx, header, lines)
 
 # 3c. COMANDO CLOG (!clog [nazione] [@utente] oppure !clog user [nome] [@utente])
 @bot.command(name="clog")
@@ -637,15 +640,13 @@ async def clog_cmd(ctx, *, args: str = None):
         return
 
     header_label = f"Country Log (Total): {query.upper()}" if mode == "country" else f"User Log (Total): {query}"
-    output = f"📜 **{header_label} (per {target_user.display_name}):**\n"
+    header = f"📜 **{header_label} (per {target_user.display_name}):**\n"
+    lines = []
 
     for ed, song_str, rank, total in results:
-        output += f"• **{ed}**: {song_str} — **{rank}° / {total}**\n"
-        if len(output) > 1900:
-            output += "\n*(...truncated)*"
-            break
+        lines.append(f"• **{ed}**: {song_str} — **{rank}° / {total}**\n")
 
-    await ctx.send(output)
+    await send_chunked_message(ctx, header, lines)
 
 # 4. COMANDO LISTA VINCITORI GLOBALI (!winners)
 @bot.command(name="winners")
@@ -656,8 +657,8 @@ async def winners(ctx):
         return
 
     show_names = should_show_names(str(ctx.author.id))
-    text = "👑 **Globalvision Winners:**\n"
-    found_winner = False
+    header = "👑 **Globalvision Winners:**\n"
+    lines = []
 
     for edition, ed_data in data.items():
         if isinstance(ed_data, dict):
@@ -682,13 +683,13 @@ async def winners(ctx):
             if sorted_ranking:
                 winner_song, winner_pts = sorted_ranking[0]
                 formatted_winner = format_song_with_flag(winner_song, show_names)
-                text += f"• **{edition.upper()}**: {formatted_winner} (**{winner_pts} pts**)\n"
-                found_winner = True
+                lines.append(f"• **{edition.upper()}**: {formatted_winner} (**{winner_pts} pts**)\n")
 
-    if not found_winner:
-        text = "📭 No votes have been cast in any edition yet."
+    if not lines:
+        await ctx.send("📭 No votes have been cast in any edition yet.")
+        return
 
-    await ctx.send(text)
+    await send_chunked_message(ctx, header, lines)
 
 # 5. COMANDO VINCITORI PERSONALI (!pwinners oppure !pwinners username)
 @bot.command(name="pwinners")
@@ -708,8 +709,8 @@ async def pwinners(ctx, *, user_query: str = None):
 
     show_names = should_show_names(str(ctx.author.id))
     user_id = str(target_user.id)
-    text = f"👑 **Personal Winners for {target_user.display_name}:**\n"
-    found_any = False
+    header = f"👑 **Personal Winners for {target_user.display_name}:**\n"
+    lines = []
 
     for edition, ed_data in data.items():
         if isinstance(ed_data, dict):
@@ -732,13 +733,13 @@ async def pwinners(ctx, *, user_query: str = None):
                 top_song_num = user_numbers[0]
                 if top_song_num <= len(songs):
                     formatted_favorite = format_song_with_flag(songs[top_song_num - 1], show_names)
-                    text += f"• **{edition.upper()}**: {formatted_favorite} (**12 pts**)\n"
-                    found_any = True
+                    lines.append(f"• **{edition.upper()}**: {formatted_favorite} (**12 pts**)\n")
 
-    if not found_any:
-        text = f"📭 {target_user.display_name} hasn't submitted any rankings yet!"
+    if not lines:
+        await ctx.send(f"📭 {target_user.display_name} hasn't submitted any rankings yet!")
+        return
 
-    await ctx.send(text)
+    await send_chunked_message(ctx, header, lines)
 
 # 6. COMANDO CLASSIFICA PERSONALE (!view gsc1 [utente] oppure !view gsc4 sf1 [utente])
 @bot.command(name="view")
@@ -792,17 +793,15 @@ async def view_edition(ctx, edition: str, *args):
 
     show_names = should_show_names(str(ctx.author.id))
     user_numbers = category_votes[user_id]
-    summary = f"📋 **{target_user.display_name}'s ranking for `{db_key}`:**\n"
+    header = f"📋 **{target_user.display_name}'s ranking for `{db_key}`:**\n"
+    lines = []
     for pos, num in enumerate(user_numbers):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
         if num <= len(songs):
             formatted_entry = format_song_with_flag(songs[num - 1], show_names)
-            summary += f"**{pos + 1}.** {formatted_entry} — **{points} pts**\n"
-        if len(summary) > 1900:
-            summary += "\n*(...truncated)*"
-            break
+            lines.append(f"**{pos + 1}.** {formatted_entry} — **{points} pts**\n")
 
-    await ctx.send(summary)
+    await send_chunked_message(ctx, header, lines)
 
 # Avvio del bot
 bot.run(os.getenv("DISCORD_TOKEN"))
