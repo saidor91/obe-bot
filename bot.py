@@ -98,6 +98,23 @@ def get_country_display(code: str) -> str:
     name = COUNTRY_NAMES.get(code, code)
     return f"{flag} **{name}**"
 
+def format_edition_name(raw_key: str) -> str:
+    """Converte es. 'gsc4_final' o 'gsc1' in 'Globalvision 4 (Final)' o 'Globalvision 1'."""
+    parts = raw_key.split("_")
+    ed_raw = parts[0]
+    
+    # Estrae eventuali numeri o lettere dall'edizione (es. gsc4 -> 4)
+    match = re.search(r'\d+', ed_raw)
+    ed_num = match.group() if match else ed_raw.upper()
+    
+    formatted = f"Globalvision {ed_num}"
+    
+    if len(parts) > 1:
+        stage_name = parts[1].capitalize()
+        formatted += f" ({stage_name})"
+        
+    return formatted
+
 def parse_song_entry(song_entry: str):
     code = song_entry[:2].upper()
     rest = song_entry[2:].strip()
@@ -126,7 +143,6 @@ def format_song_with_flag(song_entry: str, show_names: bool = False) -> str:
     return base
 
 async def send_chunked_message(ctx, header: str, lines: list):
-    """Invia liste lunghe suddividendole in più messaggi sotto i 2000 caratteri senza troncare righe."""
     current_msg = header
     for line in lines:
         if len(current_msg) + len(line) > 1950:
@@ -253,7 +269,7 @@ async def not_cmd(ctx, *args):
     else:
         await ctx.send("❌ Comando non riconosciuto.")
 
-# 1. COMANDO PER VEDERE I CODICI (!codes) - Ordinato alfabeticamente per paese
+# 1. COMANDO PER VEDERE I CODICI (!codes)
 @bot.command(name="codes")
 async def codes(ctx, edition: str = None, stage: str = None):
     data = load_json("data.json")
@@ -278,10 +294,10 @@ async def codes(ctx, edition: str = None, stage: str = None):
                 await ctx.send(f"❌ Stage not found! Available stages for `{edition}`: `{stages}`.")
                 return
             songs = ed_data[stage]
-            key_name = f"{edition}_{stage}"
+            raw_key_name = f"{edition}_{stage}"
         else:
             songs = ed_data
-            key_name = edition
+            raw_key_name = edition
     else:
         if isinstance(ed_data, dict):
             unique_songs = []
@@ -292,18 +308,19 @@ async def codes(ctx, edition: str = None, stage: str = None):
                         seen.add(song)
                         unique_songs.append(song)
             songs = unique_songs
-            key_name = f"{edition} (All Participants)"
+            raw_key_name = f"{edition} (All Participants)"
         else:
             songs = ed_data
-            key_name = edition
+            raw_key_name = edition
 
     def get_sort_key(song_entry):
         code, _, _ = parse_song_entry(song_entry)
         return COUNTRY_NAMES.get(code, code)
 
     sorted_songs = sorted(songs, key=get_sort_key)
+    formatted_edition_title = format_edition_name(raw_key_name)
 
-    header = f"🎶 **Participants for `{key_name}` ({len(sorted_songs)} total - Alphabetical):**\n"
+    header = f"🎶 **Participants for `{formatted_edition_title}` ({len(sorted_songs)} total - Alphabetical):**\n"
     lines = []
     for i, song in enumerate(sorted_songs, start=1):
         code, _, _ = parse_song_entry(song)
@@ -384,7 +401,8 @@ async def submit(ctx, edition: str, *args):
                     upsert=True
                 )
 
-    header = f"✅ **Ranking saved for {ctx.author.display_name} in `{db_key}`:**\n"
+    formatted_edition_title = format_edition_name(db_key)
+    header = f"✅ **Ranking saved for {ctx.author.display_name} in `{formatted_edition_title}`:**\n"
     lines = []
     for pos, num in enumerate(numbers):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
@@ -426,8 +444,9 @@ async def global_cmd(ctx, edition: str, stage: str = None):
 
     sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
     show_names = should_show_names(str(ctx.author.id))
+    formatted_edition_title = format_edition_name(db_key)
 
-    header = f"🏆 **Global Leaderboard - `{db_key}`** ({len(category_votes)} voters):\n"
+    header = f"🏆 **Global Leaderboard - `{formatted_edition_title}`** ({len(category_votes)} voters):\n"
     lines = []
     for pos, (song, points) in enumerate(sorted_ranking, start=1):
         formatted_entry = format_song_with_flag(song, show_names)
@@ -630,7 +649,8 @@ async def clog_cmd(ctx, *, args: str = None):
 
                 show_names_val = should_show_names(str(ctx.author.id))
                 formatted_song = format_song_with_flag(song_entry, show_names_val)
-                results.append((edition.upper(), formatted_song, user_rank, total_songs))
+                formatted_edition_title = format_edition_name(edition)
+                results.append((formatted_edition_title, formatted_song, user_rank, total_songs))
 
     if not results:
         if mode == "country":
@@ -643,8 +663,8 @@ async def clog_cmd(ctx, *, args: str = None):
     header = f"📜 **{header_label} (per {target_user.display_name}):**\n"
     lines = []
 
-    for ed, song_str, rank, total in results:
-        lines.append(f"• **{ed}**: {song_str} — **{rank}° / {total}**\n")
+    for ed_title, song_str, rank, total in results:
+        lines.append(f"• **{ed_title}**: {song_str} — **{rank}° / {total}**\n")
 
     await send_chunked_message(ctx, header, lines)
 
@@ -683,7 +703,8 @@ async def winners(ctx):
             if sorted_ranking:
                 winner_song, winner_pts = sorted_ranking[0]
                 formatted_winner = format_song_with_flag(winner_song, show_names)
-                lines.append(f"• **{edition.upper()}**: {formatted_winner} (**{winner_pts} pts**)\n")
+                formatted_edition_title = format_edition_name(edition)
+                lines.append(f"• **{formatted_edition_title}**: {formatted_winner} (**{winner_pts} pts**)\n")
 
     if not lines:
         await ctx.send("📭 No votes have been cast in any edition yet.")
@@ -733,7 +754,8 @@ async def pwinners(ctx, *, user_query: str = None):
                 top_song_num = user_numbers[0]
                 if top_song_num <= len(songs):
                     formatted_favorite = format_song_with_flag(songs[top_song_num - 1], show_names)
-                    lines.append(f"• **{edition.upper()}**: {formatted_favorite} (**12 pts**)\n")
+                    formatted_edition_title = format_edition_name(edition)
+                    lines.append(f"• **{formatted_edition_title}**: {formatted_favorite} (**12 pts**)\n")
 
     if not lines:
         await ctx.send(f"📭 {target_user.display_name} hasn't submitted any rankings yet!")
@@ -793,7 +815,8 @@ async def view_edition(ctx, edition: str, *args):
 
     show_names = should_show_names(str(ctx.author.id))
     user_numbers = category_votes[user_id]
-    header = f"📋 **{target_user.display_name}'s ranking for `{db_key}`:**\n"
+    formatted_edition_title = format_edition_name(db_key)
+    header = f"📋 **{target_user.display_name}'s ranking for `{formatted_edition_title}`:**\n"
     lines = []
     for pos, num in enumerate(user_numbers):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
