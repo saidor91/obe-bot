@@ -1,5 +1,5 @@
 ﻿{
-  "gsc1": [
+   "gsc1": [
     "at - :flag_at: JJ - Back to forgetting (Tellus)",
     "bg - :flag_bg: Kamelia - Луда по тебе (Chomsky)",
     "dk - :flag_dk: Sissal - Infinity (Adde)",
@@ -384,5 +384,20 @@
       "se - :flag_se: Maria Sur - When I'm gone (Adde)",
       "us - :flag_us: Dayseeker - Sleeptalk (Gabri)"
     ]
-  }
+  },
+   "gscduos": [
+    "hr - :flag_hr: Baby Lasagna - End the party (Bej & Saidor)",
+    "cz - :flag_cz: Lenny & ANNABELLE - Perfect girls (Kadimir & Vanilka)",
+    "ee - :flag_ee: BLIX - Tallinn 2000 (Al & Sherb)",
+    "fr - :flag_fr: Daft Punk - Voyager (Richi & Stargazer)",
+    "de - :flag_de: Till Lindemann - Und die engel singen (Adde & Leo)",
+    "it - :flag_it: Sayf - TU MI PIACI TANTO (Breeze & Igor)",
+    "lt - :flag_lt: Paula - Like me (Isak, Jasmin & Torn)",
+    "pl - :flag_pl: Enej - Skrzydlate Ręce (Andrei & Audicesian)",
+    "es - :flag_es: Blanca Paloma - Secreto de agua (Alex & Beni)",
+    "se - :flag_se: Darin - Step up (Minus & Zak)",
+    "ch - :flag_ch: Zoë Më - Dis-moi Pierre (Blue & Magyarsko)",
+    "gb - :flag_gb: Exploring Birdsong - 42 (Andrea & Gabri)",
+    "us - :flag_us: Rebecca Black - TRUST! (Maast & Mar)"
+  ]
 }
