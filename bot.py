@@ -99,20 +99,14 @@ def get_country_display(code: str) -> str:
     return f"{flag} **{name}**"
 
 def format_edition_name(raw_key: str) -> str:
-    """Converte es. 'gsc4_final' o 'gsc1' in 'Globalvision 4 (Final)' o 'Globalvision 1'."""
     parts = raw_key.split("_")
     ed_raw = parts[0]
-    
-    # Estrae eventuali numeri o lettere dall'edizione (es. gsc4 -> 4)
     match = re.search(r'\d+', ed_raw)
     ed_num = match.group() if match else ed_raw.upper()
-    
     formatted = f"Globalvision {ed_num}"
-    
     if len(parts) > 1:
         stage_name = parts[1].capitalize()
         formatted += f" ({stage_name})"
-        
     return formatted
 
 def parse_song_entry(song_entry: str):
@@ -129,6 +123,14 @@ def parse_song_entry(song_entry: str):
         rest = rest[:match.start()].strip()
 
     return code, rest, sender
+
+def get_senders_list(sender_str: str) -> list:
+    """Divide una stringa di mittenti multipli (es. 'Mario & Luigi' o 'Anna, Giulia & Marco') in una lista pulita."""
+    if not sender_str:
+        return []
+    # Sostituisce la 'e' commerciale o le virgole per suddividere i nomi
+    raw_names = re.split(r',|&|\be\b', sender_str, flags=re.I)
+    return [name.strip() for name in raw_names if name.strip()]
 
 def should_show_names(user_id: str) -> bool:
     doc = settings_collection.find_one({"user_id": str(user_id)})
@@ -336,7 +338,7 @@ async def submit(ctx, edition: str, *args):
     edition = edition.lower()
     
     if edition not in data:
-        await ctx.send("❌ Edition not found!")
+        await ctx.send(f"❌ Edition not found!")
         return
 
     ed_data = data[edition]
@@ -354,7 +356,7 @@ async def submit(ctx, edition: str, *args):
         songs = get_songs_for_edition_stage(data, edition, None)
 
     if not songs:
-        await ctx.send("❌ Invalid edition or stage configuration.")
+        await ctx.send(f"❌ Invalid edition or stage configuration.")
         return
 
     total_songs = len(songs)
@@ -454,7 +456,7 @@ async def global_cmd(ctx, edition: str, stage: str = None):
 
     await send_chunked_message(ctx, header, lines)
 
-# 3b. COMANDO BIAS PERSONALE (!bias oppure !bias user)
+# 3b. COMANDO BIAS PERSONALE (!bias oppure !bias user) - Supporta mittenti multipli
 @bot.command(name="bias")
 async def bias_cmd(ctx, *, args: str = None):
     mode = "country"
@@ -509,19 +511,21 @@ async def bias_cmd(ctx, *, args: str = None):
             for rank_idx, num in enumerate(user_numbers):
                 if num <= len(songs):
                     song_entry = songs[num - 1]
-                    code, _, sender = parse_song_entry(song_entry)
+                    code, _, sender_str = parse_song_entry(song_entry)
                     pct = 100.0 * (total_songs - 1 - rank_idx) / (total_songs - 1)
 
                     if mode == "country":
                         key = code
+                        if key not in percentages_map:
+                            percentages_map[key] = []
+                        percentages_map[key].append(pct)
                     else:
-                        if not sender:
-                            continue
-                        key = sender
-
-                    if key not in percentages_map:
-                        percentages_map[key] = []
-                    percentages_map[key].append(pct)
+                        senders = get_senders_list(sender_str)
+                        for sender in senders:
+                            key = sender
+                            if key not in percentages_map:
+                                percentages_map[key] = []
+                            percentages_map[key].append(pct)
 
     if not percentages_map:
         if mode == "user":
@@ -547,7 +551,7 @@ async def bias_cmd(ctx, *, args: str = None):
 
     await send_chunked_message(ctx, header, lines)
 
-# 3c. COMANDO CLOG (!clog [nazione] [@utente] oppure !clog user [nome] [@utente])
+# 3c. COMANDO CLOG (!clog [nazione] [@utente] oppure !clog user [nome] [@utente]) - Supporta mittenti multipli
 @bot.command(name="clog")
 async def clog_cmd(ctx, *, args: str = None):
     if not args:
@@ -615,7 +619,6 @@ async def clog_cmd(ctx, *, args: str = None):
             if not target_code:
                 target_code = q_upper[:2]
 
-    # Analizza esclusivamente le classifiche totali/generali di ogni edizione
     for edition, ed_data in data.items():
         db_key = edition
         songs = get_songs_for_edition_stage(data, edition, None)
@@ -631,14 +634,16 @@ async def clog_cmd(ctx, *, args: str = None):
         total_songs = len(songs)
 
         for global_idx, song_entry in enumerate(songs):
-            code, song_clean, sender = parse_song_entry(song_entry)
+            code, song_clean, sender_str = parse_song_entry(song_entry)
 
             matched = False
             if mode == "country":
                 if code == target_code:
                     matched = True
             else:
-                if sender and sender.lower() == query.lower():
+                senders = get_senders_list(sender_str)
+                # Confronto case-insensitive con ciascuno dei mittenti nel duetto/trio
+                if any(s.lower() == query.lower() for s in senders):
                     matched = True
 
             if matched:
