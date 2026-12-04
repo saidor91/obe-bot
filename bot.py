@@ -114,7 +114,7 @@ def parse_song_entry(song_entry: str):
     return code, rest, sender
 
 def should_show_names(user_id: str) -> bool:
-    doc = settings_collection.find_one({"user_id": user_id})
+    doc = settings_collection.find_one({"user_id": str(user_id)})
     return bool(doc and doc.get("show_names", False))
 
 def format_song_with_flag(song_entry: str, show_names: bool = False) -> str:
@@ -134,6 +134,15 @@ def load_json(filename):
 @bot.event
 async def on_ready():
     print(f"Bot online as {bot.user}!")
+
+@bot.event
+async def on_command_error(ctx, error):
+    if isinstance(error, commands.CommandNotFound):
+        return
+    if isinstance(error, commands.CommandInvokeError) and isinstance(error.original, json.JSONDecodeError):
+        await ctx.send(f"❌ **Errore di sintassi nel file `data.json`** (riga {error.original.lineno}, colonna {error.original.colno}): controlla virgole e parentesi!")
+        return
+    await ctx.send(f"⚠️ Errore nel comando: `{error}`")
 
 def get_songs_for_edition_stage(data, edition, stage=None):
     edition = edition.lower()
@@ -232,7 +241,7 @@ async def not_cmd(ctx, *args):
     else:
         await ctx.send("❌ Comando non riconosciuto.")
 
-# 1. COMANDO PER VEDERE I CODICI (!codes)
+# 1. COMANDO PER VEDERE I CODICI (!codes) - Ordinato alfabeticamente per paese
 @bot.command(name="codes")
 async def codes(ctx, edition: str = None, stage: str = None):
     data = load_json("data.json")
@@ -276,9 +285,16 @@ async def codes(ctx, edition: str = None, stage: str = None):
             songs = ed_data
             key_name = edition
 
-    text = f"🎶 **Participants for `{key_name}` ({len(songs)} total):**\n"
-    for i, song in enumerate(songs, start=1):
-        code = song[:2].upper()
+    # Ordinamento alfabetico in base al nome completo della nazione
+    def get_sort_key(song_entry):
+        code, _, _ = parse_song_entry(song_entry)
+        return COUNTRY_NAMES.get(code, code)
+
+    sorted_songs = sorted(songs, key=get_sort_key)
+
+    text = f"🎶 **Participants for `{key_name}` ({len(sorted_songs)} total - Alphabetical):**\n"
+    for i, song in enumerate(sorted_songs, start=1):
+        code, _, _ = parse_song_entry(song)
         formatted_song = format_song_with_flag(song, show_names)
         text += f"**{i}.** `{code}` {formatted_song}\n"
         if len(text) > 1900:
@@ -530,21 +546,27 @@ async def clog_cmd(ctx, *, args: str = None):
             await ctx.send("⚠️ Specifica il nome di un mittente (es. `!clog user Mario`).")
             return
         
-        last_arg = remaining_parts[-1]
-        possible_user = find_member(ctx, last_arg)
-        if possible_user:
-            target_user = possible_user
-            query = " ".join(remaining_parts[:-1])
+        if len(remaining_parts) >= 2:
+            last_arg = remaining_parts[-1]
+            possible_user = find_member(ctx, last_arg)
+            if possible_user:
+                target_user = possible_user
+                query = " ".join(remaining_parts[:-1])
+            else:
+                query = " ".join(remaining_parts)
         else:
-            query = " ".join(remaining_parts)
+            query = remaining_parts[0]
     else:
-        last_arg = parts[-1]
-        possible_user = find_member(ctx, last_arg)
-        if possible_user:
-            target_user = possible_user
-            query = " ".join(parts[:-1])
+        if len(parts) >= 2:
+            last_arg = parts[-1]
+            possible_user = find_member(ctx, last_arg)
+            if possible_user:
+                target_user = possible_user
+                query = " ".join(parts[:-1])
+            else:
+                query = " ".join(parts)
         else:
-            query = " ".join(parts)
+            query = parts[0]
 
     if not query:
         await ctx.send("⚠️ Specifica una nazione o un mittente valido.")
@@ -603,7 +625,7 @@ async def clog_cmd(ctx, *, args: str = None):
                 except ValueError:
                     user_rank = "?"
 
-                show_names_val = should_show_names(ctx.author.id)
+                show_names_val = should_show_names(str(ctx.author.id))
                 formatted_song = format_song_with_flag(song_entry, show_names_val)
                 results.append((edition.upper(), formatted_song, user_rank, total_songs))
 
