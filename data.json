@@ -82,7 +82,7 @@
       "mx - :flag_mx: Maná - Oye mi amor (Stargazer)",
       "mc - :flag_mc: Aya Nakamura - Jolie nana (Alex)",
       "no - :flag_no: Miia - Green lights (Sucki)",
-      "gb - :flag_gb: Mika - Good ending (Minus)",
+      "gb - :flag_gb: Mika - Happy ending (Minus)",
       "us - :flag_us: Grant Knoche - Mr. Independent (Leo)"
     ],
     "final": [
@@ -99,7 +99,7 @@
       "sk - :flag_sk: Papyllon - Crazy for you (Audicesian)",
       "se - :flag_se: Smash into Pieces - Six feet under (Adde)",
       "ua - :flag_ua: FIÏNKA - Афини (Bej)",
-      "gb - :flag_gb: Mika - Good ending (Minus)",
+      "gb - :flag_gb: Mika - Happy ending (Minus)",
       "us - :flag_us: Grant Knoche - Mr. Independent (Leo)"
     ]
   },
@@ -337,6 +337,52 @@
       "es - :flag_es: Huntza - ODOLETAN (Beni)",
       "se - :flag_se: SCARLET - Sweet n' psycho (Adde)",
       "us - :flag_us: Dead Poet Society - Running in circles (Gabri)"
+    ]
+  },
+   "gsc10": {
+    "sf1": [
+      "am - :flag_am: Dogma - The soil/Hoghe (Al)",
+      "au - :flag_au: Troye Siwan - Got me started (Mar)",
+      "cn - :flag_cn: Phoenix Legend - 最炫民族风 (Stargazer)",
+      "fj - :flag_fj: Son & Water - Get up (Breeze)",
+      "fr - :flag_fr: La Femme - Contaminado (Merry)",
+      "hu - :flag_hu: AWS - Lelket vennék (Magyarsko)",
+      "no - :flag_no: Andie Loui - Under my skin (Sherb)",
+      "ps - :flag_ps: Eric Saade - Sting (Richi)",
+      "ro - :flag_ro: Irina Rimes - Să nu uiți cât te-am iubit (Andrei)",
+      "sk - :flag_sk: Peter Bič Project - Perly (Audicesian)",
+      "se - :flag_se: Maria Sur - When I'm gone (Adde)"
+    ],
+    "sf2": [
+      "ba - :flag_ba: Bijelo Dugme - Đurđevdan je, a ja nisam s onom koju volim (Kadimir)",
+      "cz - :flag_cz: Elly - Vypínam (Vanilka)",
+      "dk - :flag_dk: Sissal - I'm not crying, I'm dancing (Leo)",
+      "ee - :flag_ee: Cecilia ft. margiiela - KOLETIS (Maast)",
+      "fi - :flag_fi: Antti Palaanen - Takatukka (Igor)",
+      "de - :flag_de: Die Toten Hosen - Altes fieber (Minus)",
+      "mc - :flag_mc: Zélie - En Rosalie (Alex)",
+      "pl - :flag_pl: Julia Rocka - SAVOIR-VIVRE (Blue)",
+      "es - :flag_es: Christina Rosenvinge - Tú por mí (Beni)",
+      "gb - :flag_gb: Tom Odell - When I close my eyes (Zak)",
+      "us - :flag_us: Dayseeker - Sleeptalk (Gabri)"
+    ],
+    "final": [
+      "am - :flag_am: Dogma - The soil/Hoghe (Al)",
+      "ca - :flag_ca: Don Broco & Nickelback - Nightmare tripping (Andrea)",
+      "cz - :flag_cz: Elly - Vypínam (Vanilka)",
+      "dk - :flag_dk: Sissal - I'm not crying, I'm dancing (Leo)",
+      "ee - :flag_ee: Cecilia ft. margiiela - KOLETIS (Maast)",
+      "fi - :flag_fi: Antti Palaanen - Takatukka (Igor)",
+      "fr - :flag_fr: La Femme - Contaminado (Merry)",
+      "de - :flag_de: Die Toten Hosen - Altes fieber (Minus)",
+      "it - :flag_it: Ghali - Casa mia (Saidor)",
+      "no - :flag_no: Andie Loui - Under my skin (Sherb)",
+      "ps - :flag_ps: Eric Saade - Sting (Richi)",
+      "pl - :flag_pl: Julia Rocka - SAVOIR-VIVRE (Blue)",
+      "ro - :flag_ro: Irina Rimes - Să nu uiți cât te-am iubit (Andrei)",
+      "sk - :flag_sk: Peter Bič Project - Perly (Audicesian)",
+      "se - :flag_se: Maria Sur - When I'm gone (Adde)",
+      "us - :flag_us: Dayseeker - Sleeptalk (Gabri)"
     ]
   }
 }
