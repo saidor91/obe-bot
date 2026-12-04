@@ -509,27 +509,27 @@ async def bias_cmd(ctx, *, args: str = None):
 
     await ctx.send(result)
 
-# 3c. COMANDO CLOG (!clog [nazione] [utente] oppure !clog user [nome] [utente])
+# 3c. COMANDO CLOG (!clog [nazione] [@utente] oppure !clog user [nome] [@utente])
 @bot.command(name="clog")
 async def clog_cmd(ctx, *, args: str = None):
     if not args:
-        await ctx.send("ℹ️ Utilizzo: `!clog [nazione] [@utente]` oppure `!clog user [mittente] [@utente]`.")
+        await ctx.send("ℹ️ Utilizzo: `!clog [nazione] [@utente]` oppure `!clog user [nome] [@utente]`.")
         return
 
-    parts = args.strip().split()
+    args_clean = " ".join(args.strip().split())
+    parts = args_clean.split(" ")
+    
     mode = "country"
     query = ""
     target_user = ctx.author
 
     if parts[0].lower() == "user":
         mode = "user"
-        # Rimuoviamo la parola "user"
         remaining_parts = parts[1:]
         if not remaining_parts:
             await ctx.send("⚠️ Specifica il nome di un mittente (es. `!clog user Mario`).")
             return
         
-        # Controlliamo se l'ultimo argomento è un utente menzionato o cercabile
         last_arg = remaining_parts[-1]
         possible_user = find_member(ctx, last_arg)
         if possible_user:
@@ -538,7 +538,6 @@ async def clog_cmd(ctx, *, args: str = None):
         else:
             query = " ".join(remaining_parts)
     else:
-        # Modalità nazione
         last_arg = parts[-1]
         possible_user = find_member(ctx, last_arg)
         if possible_user:
