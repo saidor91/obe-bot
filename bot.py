@@ -125,10 +125,8 @@ def parse_song_entry(song_entry: str):
     return code, rest, sender
 
 def get_senders_list(sender_str: str) -> list:
-    """Divide una stringa di mittenti multipli (es. 'Mario & Luigi' o 'Anna, Giulia & Marco') in una lista pulita."""
     if not sender_str:
         return []
-    # Sostituisce la 'e' commerciale o le virgole per suddividere i nomi
     raw_names = re.split(r',|&|\be\b', sender_str, flags=re.I)
     return [name.strip() for name in raw_names if name.strip()]
 
@@ -456,7 +454,7 @@ async def global_cmd(ctx, edition: str, stage: str = None):
 
     await send_chunked_message(ctx, header, lines)
 
-# 3b. COMANDO BIAS PERSONALE (!bias oppure !bias user) - Supporta mittenti multipli
+# 3b. COMANDO BIAS PERSONALE (!bias oppure !bias user)
 @bot.command(name="bias")
 async def bias_cmd(ctx, *, args: str = None):
     mode = "country"
@@ -551,7 +549,7 @@ async def bias_cmd(ctx, *, args: str = None):
 
     await send_chunked_message(ctx, header, lines)
 
-# 3c. COMANDO CLOG (!clog [nazione] [@utente] oppure !clog user [nome] [@utente]) - Supporta mittenti multipli
+# 3c. COMANDO CLOG (!clog [nazione] [@utente] oppure !clog user [nome] [@utente])
 @bot.command(name="clog")
 async def clog_cmd(ctx, *, args: str = None):
     if not args:
@@ -619,6 +617,7 @@ async def clog_cmd(ctx, *, args: str = None):
             if not target_code:
                 target_code = q_upper[:2]
 
+    # Controlla tutte le edizioni nel data.json, incluse quelle non rankate
     for edition, ed_data in data.items():
         db_key = edition
         songs = get_songs_for_edition_stage(data, edition, None)
@@ -627,11 +626,8 @@ async def clog_cmd(ctx, *, args: str = None):
             continue
 
         category_votes = get_votes_for_key(db_key)
-        if not category_votes or user_id not in category_votes:
-            continue
-
-        user_numbers = category_votes[user_id]
-        total_songs = len(songs)
+        user_has_voted = (category_votes and user_id in category_votes)
+        user_numbers = category_votes.get(user_id, []) if user_has_voted else []
 
         for global_idx, song_entry in enumerate(songs):
             code, song_clean, sender_str = parse_song_entry(song_entry)
@@ -642,34 +638,39 @@ async def clog_cmd(ctx, *, args: str = None):
                     matched = True
             else:
                 senders = get_senders_list(sender_str)
-                # Confronto case-insensitive con ciascuno dei mittenti nel duetto/trio
                 if any(s.lower() == query.lower() for s in senders):
                     matched = True
 
             if matched:
-                try:
-                    user_rank = user_numbers.index(global_idx + 1) + 1
-                except ValueError:
-                    user_rank = "?"
-
+                formatted_edition_title = format_edition_name(edition)
                 show_names_val = should_show_names(str(ctx.author.id))
                 formatted_song = format_song_with_flag(song_entry, show_names_val)
-                formatted_edition_title = format_edition_name(edition)
-                results.append((formatted_edition_title, formatted_song, user_rank, total_songs))
+
+                if user_has_voted:
+                    try:
+                        user_rank = user_numbers.index(global_idx + 1) + 1
+                        results.append((formatted_edition_title, formatted_song, f"**{user_rank}° / {len(songs)}**", False))
+                    except ValueError:
+                        results.append((formatted_edition_title, formatted_song, "❌ **Not ranked**", True))
+                else:
+                    results.append((formatted_edition_title, formatted_song, "❌ **Not ranked**", True))
 
     if not results:
         if mode == "country":
-            await ctx.send(f"📭 Nessun risultato trovato per la nazione `{query}` nelle classifiche di {target_user.display_name}.")
+            await ctx.send(f"📭 Nessun risultato trovato per la nazione `{query}` in nessuna edizione.")
         else:
-            await ctx.send(f"📭 Nessun risultato trovato per il mittente `{query}` nelle classifiche di {target_user.display_name}.")
+            await ctx.send(f"📭 Nessun risultato trovato per il mittente `{query}` in nessuna edizione.")
         return
 
     header_label = f"Country Log (Total): {query.upper()}" if mode == "country" else f"User Log (Total): {query}"
     header = f"📜 **{header_label} (per {target_user.display_name}):**\n"
     lines = []
 
-    for ed_title, song_str, rank, total in results:
-        lines.append(f"• **{ed_title}**: {song_str} — **{rank}° / {total}**\n")
+    for ed_title, song_str, status_str, is_not_ranked in results:
+        if is_not_ranked:
+            lines.append(f"• **{ed_title}**: ~~{song_str}~~ — {status_str}\n")
+        else:
+            lines.append(f"• **{ed_title}**: {song_str} — {status_str}\n")
 
     await send_chunked_message(ctx, header, lines)
 
