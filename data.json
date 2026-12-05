@@ -1,4 +1,4 @@
-﻿{
+{
    "gsc1": [
     "at - :flag_at: JJ - Back to forgetting (Tellus)",
     "bg - :flag_bg: Kamelia - Луда по тебе (Chomsky)",
@@ -385,21 +385,23 @@
       "us - :flag_us: Dayseeker - Sleeptalk (Gabri)"
     ]
   },
-   "gscduos": [
-    "hr - :flag_hr: Baby Lasagna - End the party (Bej & Saidor)",
-    "cz - :flag_cz: Lenny & ANNABELLE - Perfect girls (Kadimir & Vanilka)",
-    "ee - :flag_ee: BLIX - Tallinn 2000 (Al & Sherb)",
-    "fr - :flag_fr: Daft Punk - Voyager (Richi & Stargazer)",
-    "de - :flag_de: Till Lindemann - Und die engel singen (Adde & Leo)",
-    "it - :flag_it: Sayf - TU MI PIACI TANTO (Breeze & Igor)",
-    "lt - :flag_lt: Paula - Like me (Isak, Jasmin & Torn)",
-    "pl - :flag_pl: Enej - Skrzydlate Ręce (Andrei & Audicesian)",
-    "es - :flag_es: Blanca Paloma - Secreto de agua (Alex & Beni)",
-    "se - :flag_se: Darin - Step up (Minus & Zak)",
-    "ch - :flag_ch: Zoë Më - Dis-moi Pierre (Blue & Magyarsko)",
-    "gb - :flag_gb: Exploring Birdsong - 42 (Andrea & Gabri)",
-    "us - :flag_us: Rebecca Black - TRUST! (Maast & Mar)"
-  ],
+   "gscduos": {
+    "final": [
+      "hr - :flag_hr: Baby Lasagna - End the party (Bej & Saidor)",
+      "cz - :flag_cz: Lenny & ANNABELLE - Perfect girls (Kadimir & Vanilka)",
+      "ee - :flag_ee: BLIX - Tallinn 2000 (Al & Sherb)",
+      "fr - :flag_fr: Daft Punk - Voyager (Richi & Stargazer)",
+      "de - :flag_de: Till Lindemann - Und die engel singen (Adde & Leo)",
+      "it - :flag_it: Sayf - TU MI PIACI TANTO (Breeze & Igor)",
+      "lt - :flag_lt: Paula - Like me (Isak, Jasmin & Torn)",
+      "pl - :flag_pl: Enej - Skrzydlate Ręce (Andrei & Audicesian)",
+      "es - :flag_es: Blanca Paloma - Secreto de agua (Alex & Beni)",
+      "se - :flag_se: Darin - Step up (Minus & Zak)",
+      "ch - :flag_ch: Zoë Më - Dis-moi Pierre (Blue & Magyarsko)",
+      "gb - :flag_gb: Exploring Birdsong - 42 (Andrea & Gabri)",
+      "us - :flag_us: Rebecca Black - TRUST! (Maast & Mar)"
+    ]
+  },
    "gsc11": {
     "sf1": [
       "am - :flag_am: System Of A Down - Question! (Al)",
@@ -446,46 +448,45 @@
       "gb - :flag_gb: LEAP - Exit signs (Gabri)",
       "vn - :flag_vn: Mochiii - Em Chỉ Sợ Ngày Mai (Merry)"
     ]
-  }
-},
-"nf": {
-   "gsc1": {
-  "sk-h1": {
-     "sender": "Audicesian",
-     "rounds": {
-       "sf1": [
-         "tks - Zuzana Smatanová - Tam, kde sa neumiera",
-         "uad - Sara Rikas - Ups and downs",
-         "nav - Alan Murin - Naveky",
-         "ost - Fallgrapp - Ostrov",
-         "jtv - Pavol Habera - Je to vo hviezdách",
-         "lns - IMT Smile - Ľudia nie sú zlí",
-         "cbs - Adam Ďurica & Peter Lipa - Chcel by som vedieť",
-         "nnl - Hex - Nikdy nebolo lepšie"
-       ],
-       "sf2": [
-         "npx - Zoči Voči, Aneta Galisová & Karel Mareš - Nad Prahou",
-         "per - Peter Bič Project - Perly",
-         "tnx - Kristína - Ta ne",
-         "ner - Ego & Monika Bagarova - Neriešme",
-         "uni - Mária Čírová - Unikát",
-         "slz - Sofian Medjmedj & Ben Cristovao - Slzy",
-         "tsm - Hrdza - Taká sa mi páči",
-         "ask - Juraj Hlinica - Aká si krásna"
-       ],
-       "final": [
-         "tnx - Kristína - Ta ne",
-         "jtv - Pavol Habera - Je to vo hviezdách",
-         "cbs - Adam Ďurica & Peter Lipa - Chcel by som vedieť",
-         "tks - Zuzana Smatanová - Tam, kde sa neumiera",
-         "per - Peter Bič Project - Perly",
-         "ded - Ščamba - Dedina",
-         "lns - IMT Smile - Ľudia nie sú zlí",
-         "ask - Juraj Hlinica - Aká si krásna",
-         "uni - Mária Čírová - Unikát"
-       ]
+  },
+  "nf": {
+    "gsc1": {
+      "SK": {
+        "sender": "Audicesian",
+        "rounds": {
+          "sf1": [
+            "tks - Zuzana Smatanová - Tam, kde sa neumiera",
+            "uad - Sara Rikas - Ups and downs",
+            "nav - Alan Murin - Naveky",
+            "ost - Fallgrapp - Ostrov",
+            "jtv - Pavol Habera - Je to vo hviezdách",
+            "lns - IMT Smile - Ľudia nie sú zlí",
+            "cbs - Adam Ďurica & Peter Lipa - Chcel by som vedieť",
+            "nnl - Hex - Nikdy nebolo lepšie"
+          ],
+          "sf2": [
+            "npx - Zoči Voči, Aneta Galisová & Karel Mareš - Nad Prahou",
+            "per - Peter Bič Project - Perly",
+            "tnx - Kristína - Ta ne",
+            "ner - Ego & Monika Bagarova - Neriešme",
+            "uni - Mária Čírová - Unikát",
+            "slz - Sofian Medjmedj & Ben Cristovao - Slzy",
+            "tsm - Hrdza - Taká sa mi páči",
+            "ask - Juraj Hlinica - Aká si krásna"
+          ],
+          "final": [
+            "tnx - Kristína - Ta ne",
+            "jtv - Pavol Habera - Je to vo hviezdách",
+            "cbs - Adam Ďurica & Peter Lipa - Chcel by som vedieť",
+            "tks - Zuzana Smatanová - Tam, kde sa neumiera",
+            "per - Peter Bič Project - Perly",
+            "ded - Ščamba - Dedina",
+            "lns - IMT Smile - Ľudia nie sú zlí",
+            "ask - Juraj Hlinica - Aká si krásna",
+            "uni - Mária Čírová - Unikát"
+          ]
+        }
       }
     }
-   }
- }
-       
+  }
+}
