@@ -452,6 +452,7 @@
   "nf": {
     "gsc1": {
       "SK": {
+        "name": "Hlas za Slovensko 4",
         "sender": "Audicesian",
         "rounds": {
           "sf1": [
@@ -488,6 +489,7 @@
         }
       },
       "JP": {
+        "name": "Rising Sun in Plovdiv 1",
         "sender": "Beni",
         "songs": [
           "ros - Luna Sea - Rosier",
@@ -498,12 +500,52 @@
         ]
       },
       "DK": {
+        "name": "Udvælgelse af global sangkonkurrence 1",
         "sender": "Adde",
         "songs": [
           "inf - Sissal - Infinity",
           "lox - Major Lazer, MØ, DJ Snake - Lean on"
         ]
+      }
+     },
+    "gsc2": {
+      "SK": {
+        "name": "Hlas za Slovensko 5",
+        "sender": "Audicesian",
+        "rounds": {
+          "sf1": [
+            "mbx - Katarína Nechtová - Muoj boze",
+            "ifd - Kollárovci - Ide Furman dolinou",
+            "umm - Veronika Rabada - Už ma má",
+            "zil - No name - Žily",
+            "oce - Kristína - Oceán",
+            "mvn - Komajota - Mesto v nás",
+            "atl - Miro Žbirka - Atlantida",
+            "amx - TWiiNS - Anjel môj"
+          ],
+          "sf2": [
+            "kps - Fallgrapp & the Curly Simon - Keď padal sneh",
+            "kss - Katarzia - Kde sa slzy berú",
+            "sbx - Peha - Slnečná Balada",
+            "pnp - Tublatanka - Povedzte nám pastuškovia",
+            "nbs - Elán - Neviem byť sám",
+            "psx - Bystrík - Prajem si",
+            "ech - Zuzana Smatanová - Echo",
+            "kvx - Mária Čírová - Kto vie"
+          ],
+          "final": [
+            "ech - Zuzana Smatanová - Echo",
+            "umm - Veronika Rabada - Už ma má",
+            "amx - TWiiNS - Anjel môj",
+            "pnp - Tublatanka - Povedze nám pastuškovia",
+            "mbx - Katarína Nechtová - Muoj boze",
+            "ifd - Kollárovci - Ide Furman dolinou",
+            "sdx - Iconito & Zlaté Husle - Slovenské Devy",
+            "kvx - Mária Čírová - Kto vie",
+            "kps - Fallgrapp & the Curly Simon - Keď padal sneh"
+          ]
+         }
+      }
     }
-   }
   }
 }
