@@ -157,6 +157,14 @@ def parse_nf_song_entry(song_entry: str):
 
     return code, rest, sender
 
+def get_nf_song_title_sort_key(song_entry: str) -> str:
+    _, song_clean, _ = parse_nf_song_entry(song_entry)
+    parts = re.split(r'\s+[-–—]\s+', song_clean, maxsplit=1)
+    title_only = parts[1].strip() if len(parts) > 1 else song_clean.strip()
+    nfkd_form = unicodedata.normalize('NFKD', title_only)
+    ascii_title = "".join(c for c in nfkd_form if not unicodedata.combining(c))
+    return ascii_title.lower()
+
 def get_senders_list(sender_str: str) -> list:
     if not sender_str:
         return []
@@ -409,10 +417,10 @@ async def codes(ctx, target: str = None, stage: str = None):
         if nf_info["error"]:
             await ctx.send(nf_info["error"])
             return
-        songs = nf_info["songs"]
+        songs = sorted(nf_info["songs"], key=get_nf_song_title_sort_key)
         nf_sender = nf_info["sender"]
         sender_text = f" by **{nf_sender}**" if nf_sender else ""
-        header = f"🎶 **Participants for {nf_info['title']}{sender_text} ({len(songs)} total):**\n"
+        header = f"🎶 **Participants for {nf_info['title']}{sender_text} ({len(songs)} total - Alphabetical by title):**\n"
         lines = []
         for i, song in enumerate(songs, start=1):
             code, _, _ = parse_nf_song_entry(song)
@@ -1070,8 +1078,11 @@ async def view_edition(ctx, target: str, *args):
             return
         is_nf = True
         songs = nf_info["songs"]
+        nf_sender = nf_info["sender"]
         db_key = nf_info["db_key"]
-        title_display = nf_info["title"]
+        base_title = nf_info["title"]
+        sender_text = f" by **{nf_sender}**" if nf_sender else ""
+        title_display = f"{base_title}{sender_text}"
         user_query = " ".join(args) if args else None
     else:
         is_nf = False
