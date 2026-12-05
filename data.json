@@ -449,10 +449,17 @@
     ]
   }
  }
- "nf": {
-  "gsc1": {
+  "nf": {
+     "gsc1": {
     "sk-h1": {
      "sender": "Audicesian",
-     "rounds"
+     "rounds": {
+       "sf1": [
+         "tks - Zuzana Smatanová - Tam, kde sa neumiera",
+         "uad - Sara Rikas - Ups and downs",
+         "nav - Alan Murin - Naveky",
+         "ost - Fallgrapp - Ostrov",
+         "jtv - Pavol Habera - Je to vo hviezdách",
+         "
 }
        
