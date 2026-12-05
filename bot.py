@@ -206,9 +206,9 @@ async def on_command_error(ctx, error):
     if isinstance(error, commands.CommandNotFound):
         return
     if isinstance(error, commands.CommandInvokeError) and isinstance(error.original, json.JSONDecodeError):
-        await ctx.send(f"❌ **Errore di sintassi nel file `data.json`** (riga {error.original.lineno}, colonna {error.original.colno}): controlla virgole e parentesi!")
+        await ctx.send(f"❌ **Syntax error in `data.json`** (line {error.original.lineno}, column {error.original.colno}): please check commas and brackets!")
         return
-    await ctx.send(f"⚠️ Errore nel comando: `{error}`")
+    await ctx.send(f"⚠️ Command error: `{error}`")
 
 def get_songs_for_edition_stage(data, edition, stage=None):
     edition = edition.lower()
@@ -248,11 +248,11 @@ def resolve_nf_shortcut(data, token: str):
 
     ed_key = f"gsc{ed_num}"
     if ed_key not in nf_root:
-        return {"is_nf": True, "error": f"❌ Nessuna National Final trovata per **{format_edition_name(ed_key)}**."}
+        return {"is_nf": True, "error": f"❌ No National Final found for **{format_edition_name(ed_key)}**."}
 
     ed_nfs = nf_root[ed_key]
     if not isinstance(ed_nfs, dict):
-        return {"is_nf": True, "error": f"❌ Configurazione NF non valida per `{ed_key}`."}
+        return {"is_nf": True, "error": f"❌ Invalid NF configuration for `{ed_key}`."}
 
     real_country = None
     nf_obj = None
@@ -263,7 +263,7 @@ def resolve_nf_shortcut(data, token: str):
             break
 
     if not real_country:
-        return {"is_nf": True, "error": f"❌ Nessuna National Final trovata per `{country_part}` in **{format_edition_name(ed_key)}**."}
+        return {"is_nf": True, "error": f"❌ No National Final found for `{country_part}` in **{format_edition_name(ed_key)}**."}
 
     country_label = COUNTRY_NAMES.get(real_country, real_country)
     flag = get_flag_emoji(real_country)
@@ -285,7 +285,7 @@ def resolve_nf_shortcut(data, token: str):
                         break
                 if not matched_round:
                     avail = ", ".join(rounds_dict.keys())
-                    return {"is_nf": True, "error": f"❌ Round `{round_part}` non trovato per {flag} **{country_label}** ({ed_title}). Disponibili: `{avail}`."}
+                    return {"is_nf": True, "error": f"❌ Round `{round_part}` not found for {flag} **{country_label}** ({ed_title}). Available: `{avail}`."}
                 db_key = f"nf_{ed_key}_{real_country.lower()}_{matched_round}"
                 title = f"{ed_title} - {flag} {country_label} ({matched_round.upper()})"
             else:
@@ -299,13 +299,13 @@ def resolve_nf_shortcut(data, token: str):
                 title = f"{ed_title} - {flag} {country_label} (All Entries)"
         else:
             if round_part:
-                return {"is_nf": True, "error": f"❌ La NF {flag} **{country_label}** ({ed_title}) non è divisa in round."}
+                return {"is_nf": True, "error": f"❌ The National Final {flag} **{country_label}** ({ed_title}) is not divided into rounds."}
             songs = nf_obj.get("songs", [])
             db_key = f"nf_{ed_key}_{real_country.lower()}"
             title = f"{ed_title} - {flag} {country_label}"
     elif isinstance(nf_obj, list):
         if round_part:
-            return {"is_nf": True, "error": f"❌ La NF {flag} **{country_label}** ({ed_title}) non è divisa in round."}
+            return {"is_nf": True, "error": f"❌ The National Final {flag} **{country_label}** ({ed_title}) is not divided into rounds."}
         songs = nf_obj
         db_key = f"nf_{ed_key}_{real_country.lower()}"
         title = f"{ed_title} - {flag} {country_label}"
@@ -354,7 +354,6 @@ def find_member(ctx, query: str):
             
     return None
 
-# COMANDO PER ATTIVARE I NOMI (!show names)
 @bot.command(name="show")
 async def show_cmd(ctx, option: str = None):
     if option and option.lower() == "names":
@@ -364,11 +363,10 @@ async def show_cmd(ctx, option: str = None):
             {"$set": {"show_names": True}},
             upsert=True
         )
-        await ctx.send("👁️ **Submitter names ON:** Ora vedrai `(Nome)` accanto alle canzoni nei comandi.")
+        await ctx.send("👁️ **Submitter names ON:** You will now see `(Name)` next to songs in main editions.")
     else:
-        await ctx.send("ℹ️ Usa `!show names` per attivare i nomi o `!hide names` per disattivarli.")
+        await ctx.send("ℹ️ Use `!show names` to enable names or `!hide names` to disable them.")
 
-# COMANDO PER DISATTIVARE I NOMI (!hide names)
 @bot.command(name="hide")
 async def hide_cmd(ctx, option: str = None):
     if option and option.lower() == "names":
@@ -378,11 +376,10 @@ async def hide_cmd(ctx, option: str = None):
             {"$set": {"show_names": False}},
             upsert=True
         )
-        await ctx.send("🙈 **Submitter names OFF:** I nomi di chi ha inviato le canzoni sono ora nascosti.")
+        await ctx.send("🙈 **Submitter names OFF:** Submitter names are now hidden.")
     else:
-        await ctx.send("ℹ️ Usa `!hide names` per nascondere i nomi.")
+        await ctx.send("ℹ️ Use `!hide names` to hide names.")
 
-# SUPPORTO PER (!not show names)
 @bot.command(name="not")
 async def not_cmd(ctx, *args):
     if len(args) >= 2 and args[0].lower() == "show" and args[1].lower() == "names":
@@ -392,17 +389,17 @@ async def not_cmd(ctx, *args):
             {"$set": {"show_names": False}},
             upsert=True
         )
-        await ctx.send("🙈 **Submitter names OFF:** I nomi di chi ha inviato le canzoni sono ora nascosti.")
+        await ctx.send("🙈 **Submitter names OFF:** Submitter names are now hidden.")
     else:
-        await ctx.send("❌ Comando non riconosciuto.")
+        await ctx.send("❌ Unrecognized command.")
 
-# 1. COMANDO PER VEDERE I CODICI (!codes gsc4 | !codes se1 | !codes se1-h1)
+# 1. COMMAND: !codes [edition] or !codes se1 / se1-h1
 @bot.command(name="codes")
 async def codes(ctx, target: str = None, stage: str = None):
     data = load_json("data.json")
     if not target:
         cats = ", ".join(k for k in data.keys() if k != "nf")
-        await ctx.send(f"📋 **Available editions:** `{cats}`\nUsa `!codes gsc4`, oppure `!codes se1` / `!codes se1-h1` per le National Final.")
+        await ctx.send(f"📋 **Available editions:** `{cats}`\nUse `!codes gsc4`, or `!codes se1` / `!codes se1-h1` for National Finals.")
         return
 
     show_names = should_show_names(str(ctx.author.id))
@@ -413,7 +410,9 @@ async def codes(ctx, target: str = None, stage: str = None):
             await ctx.send(nf_info["error"])
             return
         songs = nf_info["songs"]
-        header = f"🎶 **Participants for {nf_info['title']} ({len(songs)} total):**\n"
+        nf_sender = nf_info["sender"]
+        sender_text = f" by **{nf_sender}**" if nf_sender else ""
+        header = f"🎶 **Participants for {nf_info['title']}{sender_text} ({len(songs)} total):**\n"
         lines = []
         for i, song in enumerate(songs, start=1):
             code, _, _ = parse_nf_song_entry(song)
@@ -472,7 +471,7 @@ async def codes(ctx, target: str = None, stage: str = None):
     
     await send_chunked_message(ctx, header, lines)
 
-# 2. COMANDO PER INVIARE LA CLASSIFICA (!submit gsc1 ... | !submit se1 ... | !submit se1-h1 ...)
+# 2. COMMAND: !submit
 @bot.command(name="submit")
 async def submit(ctx, target: str, *args):
     data = load_json("data.json")
@@ -484,8 +483,11 @@ async def submit(ctx, target: str, *args):
             return
         is_nf = True
         songs = nf_info["songs"]
+        nf_sender = nf_info["sender"]
         db_key = nf_info["db_key"]
-        title_display = nf_info["title"]
+        base_title = nf_info["title"]
+        sender_text = f" by **{nf_sender}**" if nf_sender else ""
+        title_display = f"{base_title}{sender_text}"
         codes_list = args
         ed_data = None
         stage = "nf"
@@ -605,7 +607,7 @@ async def submit(ctx, target: str, *args):
     
     await send_chunked_message(ctx, header, lines)
 
-# 3. COMANDO PER LA CLASSIFICA GLOBALE (!global gsc1 | !global se1 | !global se1-h1)
+# 3. COMMAND: !global
 @bot.command(name="global", aliases=["top"])
 async def global_cmd(ctx, target: str, stage: str = None):
     data = load_json("data.json")
@@ -618,7 +620,10 @@ async def global_cmd(ctx, target: str, stage: str = None):
         is_nf = True
         songs = nf_info["songs"]
         db_key = nf_info["db_key"]
-        title_display = nf_info["title"]
+        nf_sender = nf_info["sender"]
+        base_title = nf_info["title"]
+        sender_text = f" by **{nf_sender}**" if nf_sender else ""
+        title_display = f"{base_title}{sender_text}"
     else:
         is_nf = False
         edition = target.lower()
@@ -661,7 +666,7 @@ async def global_cmd(ctx, target: str, stage: str = None):
 
     await send_chunked_message(ctx, header, lines)
 
-# 3b. COMANDO BIAS PERSONALE (!bias oppure !bias user)
+# 3b. COMMAND: !bias
 @bot.command(name="bias")
 async def bias_cmd(ctx, *, args: str = None):
     mode = "country"
@@ -759,11 +764,11 @@ async def bias_cmd(ctx, *, args: str = None):
 
     await send_chunked_message(ctx, header, lines)
 
-# 3c. COMANDO CLOG (!clog [nazione] [@utente] oppure !clog user [nome] [@utente])
+# 3c. COMMAND: !clog
 @bot.command(name="clog")
 async def clog_cmd(ctx, *, args: str = None):
     if not args:
-        await ctx.send("ℹ️ Utilizzo: `!clog [nazione] [@utente]` oppure `!clog user [nome] [@utente]`.")
+        await ctx.send("ℹ️ Usage: `!clog [country] [@user]` or `!clog user [name] [@user]`.")
         return
 
     args_clean = " ".join(args.strip().split())
@@ -777,7 +782,7 @@ async def clog_cmd(ctx, *, args: str = None):
         mode = "user"
         remaining_parts = parts[1:]
         if not remaining_parts:
-            await ctx.send("⚠️ Specifica il nome di un mittente (es. `!clog user Mario`).")
+            await ctx.send("⚠️ Please specify a sender name (e.g., `!clog user Mario`).")
             return
         
         if len(remaining_parts) >= 2:
@@ -803,7 +808,7 @@ async def clog_cmd(ctx, *, args: str = None):
             query = parts[0]
 
     if not query:
-        await ctx.send("⚠️ Specifica una nazione o un mittente valido.")
+        await ctx.send("⚠️ Please specify a valid country or sender.")
         return
 
     data = load_json("data.json")
@@ -869,13 +874,13 @@ async def clog_cmd(ctx, *, args: str = None):
 
     if not results:
         if mode == "country":
-            await ctx.send(f"📭 Nessun risultato trovato per la nazione `{query}` in nessuna edizione.")
+            await ctx.send(f"📭 No results found for country `{query}` in any edition.")
         else:
-            await ctx.send(f"📭 Nessun risultato trovato per il mittente `{query}` in nessuna edizione.")
+            await ctx.send(f"📭 No results found for sender `{query}` in any edition.")
         return
 
     header_label = f"Country Log (Total): {query.upper()}" if mode == "country" else f"User Log (Total): {query}"
-    header = f"📜 **{header_label} (per {target_user.display_name}):**\n"
+    header = f"📜 **{header_label} (for {target_user.display_name}):**\n"
     lines = []
 
     for ed_title, song_str, status_str, is_not_ranked in results:
@@ -886,7 +891,7 @@ async def clog_cmd(ctx, *, args: str = None):
 
     await send_chunked_message(ctx, header, lines)
 
-# 4. COMANDO LISTA VINCITORI GLOBALI (!winners) E NATIONAL FINALS (!winners gscxx)
+# 4. COMMAND: !winners
 @bot.command(name="winners")
 async def winners(ctx, edition: str = None):
     data = load_json("data.json")
@@ -902,7 +907,7 @@ async def winners(ctx, edition: str = None):
         ed_nfs = nf_root.get(ed_key)
 
         if not isinstance(ed_nfs, dict) or not ed_nfs:
-            await ctx.send(f"📭 Nessuna National Final trovata per **{format_edition_name(ed_key)}**.")
+            await ctx.send(f"📭 No National Finals found for **{format_edition_name(ed_key)}**.")
             return
 
         formatted_ed = format_edition_name(ed_key)
@@ -914,7 +919,7 @@ async def winners(ctx, edition: str = None):
             country_name = COUNTRY_NAMES.get(nf_country.upper(), nf_country)
             nf_sender = nf_obj.get("sender") if isinstance(nf_obj, dict) else None
             
-            # Formatta il nome della nazione includendo il mittente tra parentesi se presente
+            # Submitter added in parentheses right after the country name
             country_display_str = f"**{country_name}**"
             if nf_sender:
                 country_display_str += f" ({nf_sender})"
@@ -956,7 +961,7 @@ async def winners(ctx, edition: str = None):
                     song_display = format_nf_song_entry(winner_song)
                     lines.append(f"• {flag} {country_display_str}: {song_display} (**{winner_pts} pts**)\n")
             else:
-                lines.append(f"• {flag} {country_display_str}: *Nessun voto registrato*\n")
+                lines.append(f"• {flag} {country_display_str}: *No votes recorded*\n")
 
         await send_chunked_message(ctx, header, lines)
         return
@@ -999,7 +1004,7 @@ async def winners(ctx, edition: str = None):
 
     await send_chunked_message(ctx, header, lines)
 
-# 5. COMANDO VINCITORI PERSONALI (!pwinners oppure !pwinners username)
+# 5. COMMAND: !pwinners
 @bot.command(name="pwinners")
 async def pwinners(ctx, *, user_query: str = None):
     if user_query:
@@ -1053,7 +1058,7 @@ async def pwinners(ctx, *, user_query: str = None):
 
     await send_chunked_message(ctx, header, lines)
 
-# 6. COMANDO CLASSIFICA PERSONALE (!view gsc1 [utente] | !view se1 [utente] | !view se1-h1 [utente])
+# 6. COMMAND: !view
 @bot.command(name="view")
 async def view_edition(ctx, target: str, *args):
     data = load_json("data.json")
@@ -1131,5 +1136,5 @@ async def view_edition(ctx, target: str, *args):
 
     await send_chunked_message(ctx, header, lines)
 
-# Avvio del bot
+# Run bot
 bot.run(os.getenv("DISCORD_TOKEN"))
