@@ -932,7 +932,6 @@ async def winners(ctx, edition: str = None):
             country_name = COUNTRY_NAMES.get(nf_country.upper(), nf_country)
             nf_sender = nf_obj.get("sender") if isinstance(nf_obj, dict) else None
             
-            # Submitter added in parentheses right after the country name
             country_display_str = f"**{country_name}**"
             if nf_sender:
                 country_display_str += f" ({nf_sender})"
@@ -1017,9 +1016,27 @@ async def winners(ctx, edition: str = None):
 
     await send_chunked_message(ctx, header, lines)
 
-# 5. COMMAND: !pwinners
+# 5. COMMAND: !pwinners (!pwinners [user] or !pwinners gsc1 [user])
 @bot.command(name="pwinners")
-async def pwinners(ctx, *, user_query: str = None):
+async def pwinners(ctx, *, args: str = None):
+    data = load_json("data.json")
+    if not data:
+        await ctx.send("📭 No editions available.")
+        return
+
+    nf_edition = None
+    user_query = None
+
+    if args:
+        parts = args.strip().split(None, 1)
+        first_token = parts[0].lower()
+        if re.match(r'^gsc\d+$', first_token):
+            nf_edition = first_token
+            if len(parts) > 1:
+                user_query = parts[1].strip()
+        else:
+            user_query = args.strip()
+
     if user_query:
         target_user = find_member(ctx, user_query)
         if not target_user:
@@ -1028,13 +1045,73 @@ async def pwinners(ctx, *, user_query: str = None):
     else:
         target_user = ctx.author
 
-    data = load_json("data.json")
-    if not data:
-        await ctx.send("📭 No editions available.")
+    user_id = str(target_user.id)
+
+    if nf_edition:
+        nf_root = data.get("nf", {})
+        ed_nfs = nf_root.get(nf_edition)
+
+        if not isinstance(ed_nfs, dict) or not ed_nfs:
+            await ctx.send(f"📭 No National Finals found for **{format_edition_name(nf_edition)}**.")
+            return
+
+        formatted_ed = format_edition_name(nf_edition)
+        header = f"👑 **Personal National Final Winners for {target_user.display_name} - {formatted_ed}:**\n"
+        lines = []
+
+        sorted_ed_nfs = sorted(
+            ed_nfs.items(),
+            key=lambda item: COUNTRY_NAMES.get(item[0].upper(), item[0]).lower()
+        )
+
+        for nf_country, nf_obj in sorted_ed_nfs:
+            flag = get_flag_emoji(nf_country)
+            country_name = COUNTRY_NAMES.get(nf_country.upper(), nf_country)
+            nf_sender = nf_obj.get("sender") if isinstance(nf_obj, dict) else None
+
+            country_display_str = f"**{country_name}**"
+            if nf_sender:
+                country_display_str += f" ({nf_sender})"
+
+            songs = []
+            category_votes = {}
+
+            if isinstance(nf_obj, dict) and "rounds" in nf_obj and isinstance(nf_obj["rounds"], dict):
+                rounds_dict = nf_obj["rounds"]
+                if "final" in rounds_dict:
+                    songs = rounds_dict["final"]
+                    category_votes = get_votes_for_key(f"nf_{nf_edition}_{nf_country.lower()}_final")
+
+                if not category_votes or user_id not in category_votes:
+                    seen = set()
+                    songs = []
+                    for r_songs in rounds_dict.values():
+                        for s in r_songs:
+                            if s not in seen:
+                                seen.add(s)
+                                songs.append(s)
+                    category_votes = get_votes_for_key(f"nf_{nf_edition}_{nf_country.lower()}")
+            elif isinstance(nf_obj, dict):
+                songs = nf_obj.get("songs", [])
+                category_votes = get_votes_for_key(f"nf_{nf_edition}_{nf_country.lower()}")
+            elif isinstance(nf_obj, list):
+                songs = nf_obj
+                category_votes = get_votes_for_key(f"nf_{nf_edition}_{nf_country.lower()}")
+
+            if category_votes and user_id in category_votes and songs:
+                user_numbers = category_votes[user_id]
+                if user_numbers and user_numbers[0] <= len(songs):
+                    song_display = format_nf_song_entry(songs[user_numbers[0] - 1])
+                    lines.append(f"• {flag} {country_display_str}: {song_display} (**12 pts**)\n")
+
+        if not lines:
+            await ctx.send(f"📭 {target_user.display_name} hasn't submitted any National Final rankings for **{formatted_ed}** yet!")
+            return
+
+        await send_chunked_message(ctx, header, lines)
         return
 
     show_names = should_show_names(str(ctx.author.id))
-    user_id = str(target_user.id)
     header = f"👑 **Personal Winners for {target_user.display_name}:**\n"
     lines = []
 
@@ -1047,7 +1124,7 @@ async def pwinners(ctx, *, user_query: str = None):
             songs = get_songs_for_edition_stage(data, edition, None)
             category_votes = get_votes_for_key(db_key)
             
-            if not category_votes and "final" in ed_data:
+            if (not category_votes or user_id not in category_votes) and "final" in ed_data:
                 db_key = f"{edition}_final"
                 songs = get_songs_for_edition_stage(data, edition, "final")
                 category_votes = get_votes_for_key(db_key)
