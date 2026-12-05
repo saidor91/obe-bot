@@ -3,6 +3,7 @@ from discord.ext import commands
 import json
 import os
 import re
+import unicodedata
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pymongo import MongoClient
@@ -115,8 +116,16 @@ def format_edition_name(raw_key: str) -> str:
         
     return formatted
 
+def normalize_text(text: str) -> str:
+    """Rimuove accenti, spazi extra, caratteri speciali e converte in minuscolo per facilitare i match."""
+    if not text:
+        return ""
+    nfkd_form = unicodedata.normalize('NFKD', text)
+    only_ascii = "".join([c for c in nfkd_form if not unicodedata.combining(c)])
+    clean = re.sub(r'[^a-z0-9]', '', only_ascii.lower())
+    return clean
+
 def parse_song_entry(song_entry: str):
-    """Parsing standard per i contest principali (codice paese a 2 lettere)."""
     code = song_entry[:2].upper()
     rest = song_entry[2:].strip()
 
@@ -132,7 +141,6 @@ def parse_song_entry(song_entry: str):
     return code, rest, sender
 
 def parse_nf_song_entry(song_entry: str):
-    """Parsing dedicato alle NF: estrae tutto il codice prima del primo trattino (es. 'XXX - Artista - Titolo')."""
     match_prefix = re.match(r'^([^\s\-–—]+)\s*[-–—]\s*(.+)$', song_entry.strip())
     if match_prefix:
         code = match_prefix.group(1).upper()
@@ -170,7 +178,6 @@ def format_song_with_flag(song_entry: str, show_names: bool = False, default_sen
     return base
 
 def format_nf_song_entry(song_entry: str, show_names: bool = False, nf_sender: str = None) -> str:
-    """Formatta una canzone di una NF senza aggiungere alcuna bandiera."""
     _, song_clean, sender = parse_nf_song_entry(song_entry)
     effective_sender = sender or nf_sender
     base = song_clean
@@ -490,7 +497,13 @@ async def submit(ctx, target: str, *args):
         codes_list = args
         ed_data = None
         stage = "nf"
-        code_to_index = {parse_nf_song_entry(song)[0].lower(): idx for idx, song in enumerate(songs)}
+        
+        # Mappa i codici e anche i titoli normalizzati per le NF
+        code_to_index = {}
+        for idx, song in enumerate(songs):
+            code_part, title_part, _ = parse_nf_song_entry(song)
+            code_to_index[code_part.lower()] = idx
+            code_to_index[normalize_text(title_part)] = idx
     else:
         is_nf = False
         nf_sender = None
@@ -520,7 +533,7 @@ async def submit(ctx, target: str, *args):
         return
 
     total_songs = len(songs)
-    clean_codes = [c.lower() for c in codes_list]
+    clean_codes = [normalize_text(c) if is_nf else c.lower() for c in codes_list]
     
     if len(clean_codes) != total_songs:
         await ctx.send(f"⚠️ You must include **all {total_songs} entries**! You entered {len(clean_codes)}.")
@@ -532,7 +545,7 @@ async def submit(ctx, target: str, *args):
     
     invalid_codes = [c for c in clean_codes if c not in code_to_index]
     if invalid_codes:
-        await ctx.send(f"⚠️ Invalid code(s): `{', '.join(invalid_codes)}`.")
+        await ctx.send(f"⚠️ Invalid code(s) or title(s): `{', '.join(invalid_codes)}`.")
         return
 
     numbers = [code_to_index[c] + 1 for c in clean_codes]
@@ -569,12 +582,18 @@ async def submit(ctx, target: str, *args):
         if isinstance(nf_obj, dict) and "rounds" in nf_obj:
             for r_name, r_songs in nf_obj["rounds"].items():
                 sub_key = f"nf_{ed_key}_{c_code.lower()}_{r_name.lower()}"
-                sub_code_to_index = {parse_nf_song_entry(song)[0].lower(): idx for idx, song in enumerate(r_songs)}
+                sub_code_to_index = {}
+                for idx, song in enumerate(r_songs):
+                    cp, tp, _ = parse_nf_song_entry(song)
+                    sub_code_to_index[cp.lower()] = idx
+                    sub_code_to_index[normalize_text(tp)] = idx
+
                 sub_numbers = []
                 for num in numbers:
                     global_song = songs[num - 1]
                     if global_song in r_songs:
-                        sub_code = parse_nf_song_entry(global_song)[0].lower()
+                        cp, tp, _ = parse_nf_song_entry(global_song)
+                        sub_code = normalize_text(tp) if normalize_text(tp) in sub_code_to_index else cp.lower()
                         sub_numbers.append(sub_code_to_index[sub_code] + 1)
                 if sub_numbers:
                     votes_collection.update_one(
