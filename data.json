@@ -113,7 +113,7 @@
       "lu - :flag_lu: ShiroKuro - Eye to eye (Saidor)",
       "ro - :flag_ro: HVNDS & Dora Gaitanovici - Cel mai dulce blestem (Andrei)",
       "sk - :flag_sk: Bod Omylu - Hodinový hotel (Audicesian)",
-      "se - :flag_se: Scarlet - Circus X (Adde)",
+      "se - :flag_se: SCARLET - Circus X (Adde)",
       "gb - :flag_gb: The Horne Section - Grandaddy (Minus)",
       "us - :flag_us: Violet Grohl - Bug in the cake (Sherb)"
     ],
@@ -143,7 +143,7 @@
       "no - :flag_no: KEiiNO - Monument (Sucki)",
       "ro - :flag_ro: HVNDS & Dora Gaitanovici - Cel mai dulce blestem (Andrei)",
       "sk - :flag_sk: Bod Omylu - Hodinový hotel (Audicesian)",
-      "se - :flag_se: Scarlet - Circus X (Adde)",
+      "se - :flag_se: SCARLET - Circus X (Adde)",
       "ua - :flag_ua: Onuka - Zenit (Bej)",
       "us - :flag_us: Violet Grohl - Bug in the cake (Sherb)"
     ]
@@ -399,5 +399,53 @@
     "ch - :flag_ch: Zoë Më - Dis-moi Pierre (Blue & Magyarsko)",
     "gb - :flag_gb: Exploring Birdsong - 42 (Andrea & Gabri)",
     "us - :flag_us: Rebecca Black - TRUST! (Maast & Mar)"
-  ]
+  ],
+   "gsc11": {
+    "sf1": [
+      "am - :flag_am: System Of A Down - Question! (Al)",
+      "dk - :flag_dk: Julie & Nina - League of light (Zak)",
+      "fi - :flag_fi: KAJ - Economy plus (Igor)",
+      "fr - :flag_fr: Sexion d'Assault - Wati house (Richi)",
+      "it - :flag_it: Fabri Fibra, Colapesce & Dimartino - Propaganda (Saidor)",
+      "mc - :flag_mc: Mylène Farmer ft. DJ Snake - Combien pour la nuit (Alex)",
+      "no - :flag_no: Kalandra - Bardaginn (Sherb)",
+      "pl - :flag_pl: Slawomir - Miłość w zakopanem (Leo)",
+      "es - :flag_es: La M.O.D.A. - Una Canción Para No Decir Te Quiero (Beni)",
+      "tt - :flag_tt: Kes - Savannah grass (Jasmin)",
+      "tr - :flag_tr: Derya Uluğ - Yabani [Şehrazat Bir Ömrün Hikayesi] (Diyar)",
+      "vn - :flag_vn: Mochiii - Em Chỉ Sợ Ngày Mai (Merry)"
+    ],
+    "sf2": [
+      "ca - :flag_ca: FIONN - What do you do? (Andrea)",
+      "cn - :flag_cn: Jolin Tsai - 玫瑰少年 (Stargazer)",
+      "co - :flag_co: Totó la Momposina - El pescador (Tellus)",
+      "cz - :flag_cz: Ewa Farna - Ticho (Vanilka)",
+      "de - :flag_de: Lou Bega - Boyfriend (Minus)",
+      "kz - :flag_kz: sayonie - Izdeimin seni (Lb)",
+      "nl - :flag_nl: Cryogenic & Major Conspiracy - Ha ha (Josef)",
+      "ro - :flag_ro: ILINCA & E-an-na - TAROT (Andrei)",
+      "sk - :flag_sk: Teraborsuk - Divčina (Audicesian)",
+      "ch - :flag_ch: Absolutely - Goodbye glitter (Blue)",
+      "ua - :flag_ua: SPACE OF VARIATIONS - Halo (Bej)",
+      "gb - :flag_gb: LEAP - Exit signs (Gabri)"
+    ],
+    "final": [
+      "am - :flag_am: System Of A Down - Question! (Al)",
+      "ca - :flag_ca: FIONN - What do you do? (Andrea)",
+      "cz - :flag_cz: Ewa Farna - Ticho (Vanilka)",
+      "fi - :flag_fi: KAJ - Economy plus (Igor)",
+      "kz - :flag_kz: sayonie - Izdeimin seni (Lb)",
+      "it - :flag_it: Fabri Fibra, Colapesce & Dimartino - Propaganda (Saidor)",
+      "no - :flag_no: Kalandra - Bardaginn (Sherb)",
+      "pl - :flag_pl: Slawomir - Miłość w zakopanem (Leo)",
+      "ro - :flag_ro: ILINCA & E-an-na - TAROT (Andrei)",
+      "sk - :flag_sk: Teraborsuk - Divčina (Audicesian)",
+      "es - :flag_es: La M.O.D.A. - Una Canción Para No Decir Te Quiero (Beni)",
+      "se - :flag_se: SCARLET - Heartbreak squad (Adde)",
+      "ua - :flag_ua: SPACE OF VARIATIONS - Halo (Bej)",
+      "gb - :flag_gb: LEAP - Exit signs (Gabri)",
+      "vn - :flag_vn: Mochiii - Em Chỉ Sợ Ngày Mai (Merry)"
+    ]
+  }
 }
+       
