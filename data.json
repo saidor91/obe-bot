@@ -496,7 +496,14 @@
           "scx - Kessoku Band - Seishun Complex",
           "run - ReoNa - Runaway"
         ]
-      }
+      },
+      "DK": {
+        "sender": "Adde",
+        "songs": [
+          "inf - Sissal - Infinity",
+          "lox - Major Lazer, MØ, DJ Snake - Lean on"
+        ]
     }
+   }
   }
 }
