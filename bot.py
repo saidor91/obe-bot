@@ -277,6 +277,9 @@ def resolve_nf_shortcut(data, token: str):
     flag = get_flag_emoji(real_country)
     ed_title = format_edition_name(ed_key)
 
+    custom_nf_name = nf_obj.get("name") if isinstance(nf_obj, dict) else None
+    display_label = custom_nf_name if custom_nf_name else f"{flag} {country_label}"
+
     sender = None
     songs = []
 
@@ -293,9 +296,9 @@ def resolve_nf_shortcut(data, token: str):
                         break
                 if not matched_round:
                     avail = ", ".join(rounds_dict.keys())
-                    return {"is_nf": True, "error": f"❌ Round `{round_part}` not found for {flag} **{country_label}** ({ed_title}). Available: `{avail}`."}
+                    return {"is_nf": True, "error": f"❌ Round `{round_part}` not found for {display_label} ({ed_title}). Available: `{avail}`."}
                 db_key = f"nf_{ed_key}_{real_country.lower()}_{matched_round}"
-                title = f"{ed_title} - {flag} {country_label} ({matched_round.upper()})"
+                title = f"{ed_title} - {display_label} ({matched_round.upper()})"
             else:
                 seen = set()
                 for r_songs in rounds_dict.values():
@@ -304,19 +307,19 @@ def resolve_nf_shortcut(data, token: str):
                             seen.add(s)
                             songs.append(s)
                 db_key = f"nf_{ed_key}_{real_country.lower()}"
-                title = f"{ed_title} - {flag} {country_label} (All Entries)"
+                title = f"{ed_title} - {display_label} (All Entries)"
         else:
             if round_part:
-                return {"is_nf": True, "error": f"❌ The National Final {flag} **{country_label}** ({ed_title}) is not divided into rounds."}
+                return {"is_nf": True, "error": f"❌ The National Final {display_label} ({ed_title}) is not divided into rounds."}
             songs = nf_obj.get("songs", [])
             db_key = f"nf_{ed_key}_{real_country.lower()}"
-            title = f"{ed_title} - {flag} {country_label}"
+            title = f"{ed_title} - {display_label}"
     elif isinstance(nf_obj, list):
         if round_part:
-            return {"is_nf": True, "error": f"❌ The National Final {flag} **{country_label}** ({ed_title}) is not divided into rounds."}
+            return {"is_nf": True, "error": f"❌ The National Final {display_label} ({ed_title}) is not divided into rounds."}
         songs = nf_obj
         db_key = f"nf_{ed_key}_{real_country.lower()}"
-        title = f"{ed_title} - {flag} {country_label}"
+        title = f"{ed_title} - {display_label}"
 
     return {
         "is_nf": True,
@@ -924,15 +927,21 @@ async def winners(ctx, edition: str = None):
 
         sorted_ed_nfs = sorted(
             ed_nfs.items(),
-            key=lambda item: COUNTRY_NAMES.get(item[0].upper(), item[0]).lower()
+            key=lambda item: (
+                item[1].get("name", COUNTRY_NAMES.get(item[0].upper(), item[0])).lower()
+                if isinstance(item[1], dict)
+                else COUNTRY_NAMES.get(item[0].upper(), item[0]).lower()
+            )
         )
 
         for nf_country, nf_obj in sorted_ed_nfs:
             flag = get_flag_emoji(nf_country)
             country_name = COUNTRY_NAMES.get(nf_country.upper(), nf_country)
+            custom_nf_name = nf_obj.get("name") if isinstance(nf_obj, dict) else None
+            display_country_label = custom_nf_name if custom_nf_name else country_name
             nf_sender = nf_obj.get("sender") if isinstance(nf_obj, dict) else None
             
-            country_display_str = f"**{country_name}**"
+            country_display_str = f"**{display_country_label}**"
             if nf_sender:
                 country_display_str += f" ({nf_sender})"
 
@@ -960,6 +969,7 @@ async def winners(ctx, edition: str = None):
                 songs = nf_obj
                 category_votes = get_votes_for_key(f"nf_{ed_key}_{nf_country.lower()}")
 
+            prefix_flag = f"{flag} " if not custom_nf_name else ""
             if category_votes and songs:
                 scores = {song: 0 for song in songs}
                 for user_votes in category_votes.values():
@@ -971,9 +981,9 @@ async def winners(ctx, edition: str = None):
                 if sorted_ranking:
                     winner_song, winner_pts = sorted_ranking[0]
                     song_display = format_nf_song_entry(winner_song)
-                    lines.append(f"• {flag} {country_display_str}: {song_display} (**{winner_pts} pts**)\n")
+                    lines.append(f"• {prefix_flag}{country_display_str}: {song_display} (**{winner_pts} pts**)\n")
             else:
-                lines.append(f"• {flag} {country_display_str}: *No votes recorded*\n")
+                lines.append(f"• {prefix_flag}{country_display_str}: *No votes recorded*\n")
 
         await send_chunked_message(ctx, header, lines)
         return
@@ -1061,15 +1071,21 @@ async def pwinners(ctx, *, args: str = None):
 
         sorted_ed_nfs = sorted(
             ed_nfs.items(),
-            key=lambda item: COUNTRY_NAMES.get(item[0].upper(), item[0]).lower()
+            key=lambda item: (
+                item[1].get("name", COUNTRY_NAMES.get(item[0].upper(), item[0])).lower()
+                if isinstance(item[1], dict)
+                else COUNTRY_NAMES.get(item[0].upper(), item[0]).lower()
+            )
         )
 
         for nf_country, nf_obj in sorted_ed_nfs:
             flag = get_flag_emoji(nf_country)
             country_name = COUNTRY_NAMES.get(nf_country.upper(), nf_country)
+            custom_nf_name = nf_obj.get("name") if isinstance(nf_obj, dict) else None
+            display_country_label = custom_nf_name if custom_nf_name else country_name
             nf_sender = nf_obj.get("sender") if isinstance(nf_obj, dict) else None
 
-            country_display_str = f"**{country_name}**"
+            country_display_str = f"**{display_country_label}**"
             if nf_sender:
                 country_display_str += f" ({nf_sender})"
 
@@ -1098,11 +1114,12 @@ async def pwinners(ctx, *, args: str = None):
                 songs = nf_obj
                 category_votes = get_votes_for_key(f"nf_{nf_edition}_{nf_country.lower()}")
 
+            prefix_flag = f"{flag} " if not custom_nf_name else ""
             if category_votes and user_id in category_votes and songs:
                 user_numbers = category_votes[user_id]
                 if user_numbers and user_numbers[0] <= len(songs):
                     song_display = format_nf_song_entry(songs[user_numbers[0] - 1])
-                    lines.append(f"• {flag} {country_display_str}: {song_display} (**12 pts**)\n")
+                    lines.append(f"• {prefix_flag}{country_display_str}: {song_display} (**12 pts**)\n")
 
         if not lines:
             await ctx.send(f"📭 {target_user.display_name} hasn't submitted any National Final rankings for **{formatted_ed}** yet!")
