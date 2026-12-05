@@ -116,6 +116,7 @@ def format_edition_name(raw_key: str) -> str:
     return formatted
 
 def parse_song_entry(song_entry: str):
+    """Parsing standard per i contest principali (codice paese a 2 lettere)."""
     code = song_entry[:2].upper()
     rest = song_entry[2:].strip()
 
@@ -127,6 +128,25 @@ def parse_song_entry(song_entry: str):
     if match:
         sender = match.group(1).strip()
         rest = rest[:match.start()].strip()
+
+    return code, rest, sender
+
+def parse_nf_song_entry(song_entry: str):
+    """Parsing dedicato alle NF: estrae tutto il codice prima del primo trattino (es. 'XXX - Artista - Titolo')."""
+    match_prefix = re.match(r'^([^\s\-–—]+)\s*[-–—]\s*(.+)$', song_entry.strip())
+    if match_prefix:
+        code = match_prefix.group(1).upper()
+        rest = match_prefix.group(2).strip()
+    else:
+        parts = song_entry.strip().split(None, 1)
+        code = parts[0].upper()
+        rest = parts[1].strip() if len(parts) > 1 else ""
+
+    sender = None
+    match_sender = re.search(r'\(([^\)]+)\)\s*$', rest)
+    if match_sender:
+        sender = match_sender.group(1).strip()
+        rest = rest[:match_sender.start()].strip()
 
     return code, rest, sender
 
@@ -150,14 +170,10 @@ def format_song_with_flag(song_entry: str, show_names: bool = False, default_sen
     return base
 
 def format_nf_song_entry(song_entry: str, show_names: bool = False, nf_sender: str = None) -> str:
-    code, song_clean, sender = parse_song_entry(song_entry)
+    """Formatta una canzone di una NF senza aggiungere alcuna bandiera."""
+    _, song_clean, sender = parse_nf_song_entry(song_entry)
     effective_sender = sender or nf_sender
-    
-    if code.isalpha() and code in COUNTRY_NAMES:
-        base = f"{get_country_display(code)} - {song_clean}"
-    else:
-        base = song_clean
-
+    base = song_clean
     if show_names and effective_sender:
         base += f" ({effective_sender})"
     return base
@@ -216,25 +232,10 @@ def get_songs_for_edition_stage(data, edition, stage=None):
     return None
 
 def resolve_nf_shortcut(data, token: str):
-    """
-    Riconosce scorciatoie NF come 'se1' o 'se1-h1' (oppure 'it4-final').
-    Restituisce un dizionario con:
-      - is_nf: True
-      - edition: 'gsc1'
-      - country_code: 'SE'
-      - round_name: 'h1' o None
-      - songs: lista canzoni
-      - sender: mittente della NF
-      - db_key: chiave univoca per MongoDB
-      - title: titolo formattato
-      - error: messaggio di errore se la sintassi sembra una NF ma non esiste
-    Oppure None se il token non è una scorciatoia NF.
-    """
     nf_root = data.get("nf")
     if not isinstance(nf_root, dict):
         return None
 
-    # Pattern: 2 lettere paese + cifre edizione + opzionale "-round" (es. se1, se1-h1, it12-final)
     match = re.match(r'^([a-zA-Z]{2})(\d+)(?:-([a-zA-Z0-9_]+))?$', token.strip())
     if not match:
         return None
@@ -251,7 +252,6 @@ def resolve_nf_shortcut(data, token: str):
     if not isinstance(ed_nfs, dict):
         return {"is_nf": True, "error": f"❌ Configurazione NF non valida per `{ed_key}`."}
 
-    # Cerca il codice paese case-insensitive
     real_country = None
     nf_obj = None
     for k, v in ed_nfs.items():
@@ -275,7 +275,6 @@ def resolve_nf_shortcut(data, token: str):
         if "rounds" in nf_obj and isinstance(nf_obj["rounds"], dict):
             rounds_dict = nf_obj["rounds"]
             if round_part:
-                # Cerca il round richiesto
                 matched_round = None
                 for r_key, r_songs in rounds_dict.items():
                     if r_key.lower() == round_part:
@@ -288,7 +287,6 @@ def resolve_nf_shortcut(data, token: str):
                 db_key = f"nf_{ed_key}_{real_country.lower()}_{matched_round}"
                 title = f"{ed_title} - {flag} {country_label} ({matched_round.upper()})"
             else:
-                # Nessun round specificato: unisce tutti i partecipanti della NF senza duplicati
                 seen = set()
                 for r_songs in rounds_dict.values():
                     for s in r_songs:
@@ -298,7 +296,6 @@ def resolve_nf_shortcut(data, token: str):
                 db_key = f"nf_{ed_key}_{real_country.lower()}"
                 title = f"{ed_title} - {flag} {country_label} (All Entries)"
         else:
-            # NF a round singolo con chiave 'songs'
             if round_part:
                 return {"is_nf": True, "error": f"❌ La NF {flag} **{country_label}** ({ed_title}) non è divisa in round."}
             songs = nf_obj.get("songs", [])
@@ -408,7 +405,6 @@ async def codes(ctx, target: str = None, stage: str = None):
 
     show_names = should_show_names(str(ctx.author.id))
 
-    # Controllo scorciatoia NF (es. !codes se1 o !codes se1-h1)
     nf_info = resolve_nf_shortcut(data, target)
     if nf_info:
         if nf_info["error"]:
@@ -420,7 +416,7 @@ async def codes(ctx, target: str = None, stage: str = None):
         header = f"🎶 **Participants for {nf_info['title']}{sender_header} ({len(songs)} total):**\n"
         lines = []
         for i, song in enumerate(songs, start=1):
-            code, _, _ = parse_song_entry(song)
+            code, _, _ = parse_nf_song_entry(song)
             formatted_song = format_nf_song_entry(song, show_names, nf_sender)
             lines.append(f"**{i}.** `{code}` {formatted_song}\n")
         await send_chunked_message(ctx, header, lines)
@@ -494,6 +490,7 @@ async def submit(ctx, target: str, *args):
         codes_list = args
         ed_data = None
         stage = "nf"
+        code_to_index = {parse_nf_song_entry(song)[0].lower(): idx for idx, song in enumerate(songs)}
     else:
         is_nf = False
         nf_sender = None
@@ -516,13 +513,13 @@ async def submit(ctx, target: str, *args):
             db_key = edition
             songs = get_songs_for_edition_stage(data, edition, None)
         title_display = format_edition_name(db_key)
+        code_to_index = {song[:2].lower(): idx for idx, song in enumerate(songs)} if songs else {}
 
     if not songs:
         await ctx.send("❌ Invalid edition or stage configuration.")
         return
 
     total_songs = len(songs)
-    code_to_index = {song[:2].lower(): idx for idx, song in enumerate(songs)}
     clean_codes = [c.lower() for c in codes_list]
     
     if len(clean_codes) != total_songs:
@@ -548,7 +545,6 @@ async def submit(ctx, target: str, *args):
         upsert=True
     )
 
-    # Se si vota l'intera edizione principale (es. !submit gsc4), aggiorna anche le semifinali/finale
     if not is_nf and isinstance(ed_data, dict) and stage is None:
         for s_name, s_songs in ed_data.items():
             sub_key = f"{edition}_{s_name}"
@@ -566,7 +562,6 @@ async def submit(ctx, target: str, *args):
                     upsert=True
                 )
 
-    # Se si vota l'intera NF multi-round (es. !submit se1), aggiorna automaticamente anche i singoli round (se1-h1, se1-final, ecc.)
     if is_nf and nf_info["round_name"] is None:
         ed_key = nf_info["edition"]
         c_code = nf_info["country_code"]
@@ -574,12 +569,13 @@ async def submit(ctx, target: str, *args):
         if isinstance(nf_obj, dict) and "rounds" in nf_obj:
             for r_name, r_songs in nf_obj["rounds"].items():
                 sub_key = f"nf_{ed_key}_{c_code.lower()}_{r_name.lower()}"
-                sub_code_to_index = {song[:2].lower(): idx for idx, song in enumerate(r_songs)}
+                sub_code_to_index = {parse_nf_song_entry(song)[0].lower(): idx for idx, song in enumerate(r_songs)}
                 sub_numbers = []
                 for num in numbers:
                     global_song = songs[num - 1]
                     if global_song in r_songs:
-                        sub_numbers.append(sub_code_to_index[global_song[:2].lower()] + 1)
+                        sub_code = parse_nf_song_entry(global_song)[0].lower()
+                        sub_numbers.append(sub_code_to_index[sub_code] + 1)
                 if sub_numbers:
                     votes_collection.update_one(
                         {"category": sub_key},
@@ -911,7 +907,6 @@ async def winners(ctx, edition: str = None):
             country_name = COUNTRY_NAMES.get(nf_country.upper(), nf_country)
             nf_sender = nf_obj.get("sender") if isinstance(nf_obj, dict) else None
 
-            # Determina i brani e i voti da usare (se ha 'rounds', controlla 'final' prima, altrimenti generale)
             songs = []
             category_votes = {}
 
@@ -921,7 +916,6 @@ async def winners(ctx, edition: str = None):
                     songs = rounds_dict["final"]
                     category_votes = get_votes_for_key(f"nf_{ed_key}_{nf_country.lower()}_final")
                 
-                # Se la finale non ha ancora voti, prova con la classifica generale della NF
                 if not category_votes:
                     seen = set()
                     for r_songs in rounds_dict.values():
@@ -947,9 +941,7 @@ async def winners(ctx, edition: str = None):
                 sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
                 if sorted_ranking:
                     winner_song, winner_pts = sorted_ranking[0]
-                    _, song_clean, song_sender = parse_song_entry(winner_song)
-                    effective_sender = song_sender or nf_sender
-                    song_display = f"{song_clean} ({effective_sender})" if (show_names and effective_sender) else song_clean
+                    song_display = format_nf_song_entry(winner_song, show_names, nf_sender)
                     lines.append(f"• {flag} **{country_name}**: {song_display} (**{winner_pts} pts**)\n")
             else:
                 sender_note = f" ({nf_sender})" if (show_names and nf_sender) else ""
