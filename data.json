@@ -1,4 +1,5 @@
 ﻿{
+  {
    "gsc1": [
     "at - :flag_at: JJ - Back to forgetting (Tellus)",
     "bg - :flag_bg: Kamelia - Луда по тебе (Chomsky)",
@@ -447,5 +448,11 @@
       "vn - :flag_vn: Mochiii - Em Chỉ Sợ Ngày Mai (Merry)"
     ]
   }
+ }
+ "nf": {
+  "gsc1": {
+    "sk-h1": {
+     "sender": "Audicesian",
+     "rounds"
 }
        
