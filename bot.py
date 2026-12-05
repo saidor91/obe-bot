@@ -922,7 +922,12 @@ async def winners(ctx, edition: str = None):
         header = f"👑 **National Final Winners - {formatted_ed}:**\n"
         lines = []
 
-        for nf_country, nf_obj in ed_nfs.items():
+        sorted_ed_nfs = sorted(
+            ed_nfs.items(),
+            key=lambda item: COUNTRY_NAMES.get(item[0].upper(), item[0]).lower()
+        )
+
+        for nf_country, nf_obj in sorted_ed_nfs:
             flag = get_flag_emoji(nf_country)
             country_name = COUNTRY_NAMES.get(nf_country.upper(), nf_country)
             nf_sender = nf_obj.get("sender") if isinstance(nf_obj, dict) else None
