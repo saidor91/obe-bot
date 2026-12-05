@@ -422,10 +422,10 @@ async def codes(ctx, target: str = None, stage: str = None):
         sender_text = f" by **{nf_sender}**" if nf_sender else ""
         header = f"🎶 **Participants for {nf_info['title']}{sender_text} ({len(songs)} total - Alphabetical by title):**\n"
         lines = []
-        for i, song in enumerate(songs, start=1):
+        for song in songs:
             code, _, _ = parse_nf_song_entry(song)
             formatted_song = format_nf_song_entry(song)
-            lines.append(f"**{i}.** `{code}` {formatted_song}\n")
+            lines.append(f"`{code}` {formatted_song}\n")
         await send_chunked_message(ctx, header, lines)
         return
 
@@ -472,10 +472,10 @@ async def codes(ctx, target: str = None, stage: str = None):
 
     header = f"🎶 **Participants for `{formatted_edition_title}` ({len(sorted_songs)} total - Alphabetical):**\n"
     lines = []
-    for i, song in enumerate(sorted_songs, start=1):
+    for song in sorted_songs:
         code, _, _ = parse_song_entry(song)
         formatted_song = format_song_with_flag(song, show_names)
-        lines.append(f"**{i}.** `{code}` {formatted_song}\n")
+        lines.append(f"`{code}` {formatted_song}\n")
     
     await send_chunked_message(ctx, header, lines)
 
