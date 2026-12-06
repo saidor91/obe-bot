@@ -283,7 +283,7 @@ def resolve_nf_shortcut(data, token: str):
     ed_title = format_edition_name(ed_key)
 
     custom_nf_name = nf_obj.get("name") if isinstance(nf_obj, dict) else None
-    display_label = custom_nf_name if custom_nf_name else f"{flag} {country_label}"
+    display_label = f"{flag} {custom_nf_name}" if custom_nf_name else f"{flag} {country_label}"
 
     sender = None
     artist = None
@@ -983,7 +983,6 @@ async def winners(ctx, edition: str = None):
                 songs = nf_obj
                 category_votes = get_votes_for_key(f"nf_{ed_key}_{nf_country.lower()}")
 
-            prefix_flag = f"{flag} " if not custom_nf_name else ""
             if category_votes and songs:
                 scores = {song: 0 for song in songs}
                 for user_votes in category_votes.values():
@@ -995,9 +994,9 @@ async def winners(ctx, edition: str = None):
                 if sorted_ranking:
                     winner_song, winner_pts = sorted_ranking[0]
                     song_display = format_nf_song_entry(winner_song, nf_artist)
-                    lines.append(f"• {prefix_flag}{country_display_str}: {song_display} (**{winner_pts} pts**)\n")
+                    lines.append(f"• {flag} {country_display_str}: {song_display} (**{winner_pts} pts**)\n")
             else:
-                lines.append(f"• {prefix_flag}{country_display_str}: *No votes recorded*\n")
+                lines.append(f"• {flag} {country_display_str}: *No votes recorded*\n")
 
         await send_chunked_message(ctx, header, lines)
         return
@@ -1129,12 +1128,11 @@ async def pwinners(ctx, *, args: str = None):
                 songs = nf_obj
                 category_votes = get_votes_for_key(f"nf_{nf_edition}_{nf_country.lower()}")
 
-            prefix_flag = f"{flag} " if not custom_nf_name else ""
             if category_votes and user_id in category_votes and songs:
                 user_numbers = category_votes[user_id]
                 if user_numbers and user_numbers[0] <= len(songs):
                     song_display = format_nf_song_entry(songs[user_numbers[0] - 1], nf_artist)
-                    lines.append(f"• {prefix_flag}{country_display_str}: {song_display} (**12 pts**)\n")
+                    lines.append(f"• {flag} {country_display_str}: {song_display} (**12 pts**)\n")
 
         if not lines:
             await ctx.send(f"📭 {target_user.display_name} hasn't submitted any National Final rankings for **{formatted_ed}** yet!")
