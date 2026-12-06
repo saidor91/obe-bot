@@ -507,7 +507,7 @@
           "lox - Major Lazer, MØ, DJ Snake - Lean on"
         ]
       }
-     },
+    },
     "gsc2": {
       "SK": {
         "name": "Hlas za Slovensko 5",
@@ -611,6 +611,45 @@
           "tvx - CLIO - T'as vu",
           "mgx - Helena - Mauvais Garçon"
         ]
+      }
+    },
+    "gsc3": {
+      "SK": {
+        "name": "Hlas za Slovensko 6"
+        "sender": "Audicesian",
+        "rounds": {
+          "sf1": [
+            "sen - MC Erik & Barbara - Sen",
+            "lin - Elections in the Deaftown - Lines",
+            "las - Gladiator - Láska",
+            "bac - Zea - Backslide",
+            "nsm - TWiiNS - Navždy som mama tvoja",
+            "fea - Katarína Knechtová - FEA",
+            "kos - Hrdza - Košieločka",
+            "loa - Strapo - Loading"
+          ],
+          "sf2": [
+            "ntk - Miro Žbirka & Marika Gombitová - Nespaľme to krásne v nás",
+            "pvx - Tublatanka - Pravda víťazi",
+            "daz - Peter Cmorík - Dážď",
+            "jaj - Zuzana Smatanová - Jediný a jediná",
+            "pul - Yael - Pulz",
+            "nml - Kristína - Neber mi ľútosť",
+            "nak - Helenine oči - Naka",
+            "zrz - Štefan Štec & Peter Bič Project - Za rána za rosy"
+          ],
+          "final": [
+            "sen - MC Erik & Barbara - Sen",
+            "las - Gladiator - Láska",
+            "nsm - TWiiNS - Navždy som mama tvoja",
+            "kos - Hrdza - Košieločka",
+            "pvx - Tublatanka - Pravda víťazi",
+            "daz - Peter Cmorík - Dážď",
+            "jaj - Zuzana Smatanová - Jediný a jediná",
+            "nml - Kristína - Neber mi ľútosť",
+            "jsx - Billy Barman & dievčatá zo sľuku - Jej sloboda"
+          ]
+        }
       }
     }
   }
