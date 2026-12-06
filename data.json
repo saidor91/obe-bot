@@ -562,6 +562,42 @@
           "sen - Senbonzakura",
           "tiv - The intense voice of Hatsune Miku"
         ]
+      },
+      "SE": {
+        "name": "Sånguttagningen 1",
+        "sender": "Adde",
+        "rounds": {
+          "sf1": [
+            "bio - Alcazar - Blame It On The Disco",
+            "hhx - Yohio - Heartbreak Hotel",
+            "kar - KAJ - Karaoke",
+            "bul - Dotter - Bulletproof",
+            "dvx - Humlan Djojj - Djurens vaggvisa"
+          ],
+          "sf2": [
+            "kow - Salem Al Fakir - Keep On Walking",
+            "del - Lilla Al-Fadji - Delulu",
+            "sor - Bröderna Öhman - Sörbäckenkartellen",
+            "hum - Oscar Zia - Human",
+            "iws - Gunilla Persson - I Won't Shake [La la Gunilla]"
+          ],
+          "wildcard": [
+            "cop - Sean Banan - Copacabanana",
+            "sym - Zara Larsson - Symphony",
+            "kar - KAJ - Karaoke",
+            "iws - Gunilla Persson - I Won't Shake [La la Gunilla]",
+            "lev - Avicii - Levels"
+          ],
+          "final": [
+            "cop - Sean Banan - Copacabanana",
+            "hhx - Yohio - Heartbreak Hotel",
+            "bul - Dotter - Bulletproof",
+            "hum - Oscar Zia - Human",
+            "sor - Bröderna Öhman - Sörbäckenkartellen",
+            "bio - Alcazar - Blame It On The Disco",
+            "kow - Salem Al Fakir - Keep On Walking"
+          ]
+        }
       }
     }
   }
