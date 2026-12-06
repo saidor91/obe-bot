@@ -650,6 +650,24 @@
             "jsx - Billy Barman & dievčatá zo sľuku - Jej sloboda"
           ]
         }
+      },
+      "DE": {
+        "name": "Germany Song Contest 1",
+        "sender": "Adde",
+        "rounds": {
+          "d1": [
+            "gwi - Abor & Tynna - Guess What I Like",
+            "ame - Rammstein - Amerika"
+          ],
+          "d2": [
+            "ikx - Grosstadtgeflüster - Ich kündige",
+            "obx - Ryk - Oh Boy"
+          ],
+          "final": [
+            "ame - Rammstein - Amerika",
+            "obx - Ryk - Oh Boy"
+          ]
+        }
       }
     }
   }
