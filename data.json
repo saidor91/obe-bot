@@ -545,6 +545,23 @@
             "kps - Fallgrapp & the Curly Simon - Keď padal sneh"
           ]
          }
+      },
+      "JP": {
+        "name": "Voice for Hatsune Miku 1",
+        "sender": "Beni",
+        "artist": "Saki Fujita",
+        "songs": [
+          "anu - Ai no uta",
+          "pri - Prism [ft. Roji]",
+          "pop - PoPiPo",
+          "mik - Miku [ft. Anamanaguchi]",
+          "mcl - Magical cure love shot",
+          "cpx - CHUKICHUKI POKOPOKO-PON",
+          "sfy - SHIAWASE FOR YOU!",
+          "wim - World is mine",
+          "sen - Senbonzakura",
+          "tiv - The intense voice of Hatsune Miku"
+        ]
       }
     }
   }
