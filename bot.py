@@ -157,10 +157,13 @@ def parse_nf_song_entry(song_entry: str):
 
     return code, rest, sender
 
-def get_nf_song_title_sort_key(song_entry: str) -> str:
+def get_nf_song_title_sort_key(song_entry: str, default_artist: str = None) -> str:
     _, song_clean, _ = parse_nf_song_entry(song_entry)
-    parts = re.split(r'\s+[-–—]\s+', song_clean, maxsplit=1)
-    title_only = parts[1].strip() if len(parts) > 1 else song_clean.strip()
+    if default_artist:
+        title_only = song_clean.strip()
+    else:
+        parts = re.split(r'\s+[-–—]\s+', song_clean, maxsplit=1)
+        title_only = parts[1].strip() if len(parts) > 1 else song_clean.strip()
     nfkd_form = unicodedata.normalize('NFKD', title_only)
     ascii_title = "".join(c for c in nfkd_form if not unicodedata.combining(c))
     return ascii_title.lower()
@@ -184,8 +187,10 @@ def format_song_with_flag(song_entry: str, show_names: bool = False, default_sen
         base += f" ({effective_sender})"
     return base
 
-def format_nf_song_entry(song_entry: str) -> str:
+def format_nf_song_entry(song_entry: str, default_artist: str = None) -> str:
     _, song_clean, _ = parse_nf_song_entry(song_entry)
+    if default_artist:
+        return f"{default_artist} - {song_clean}"
     return song_clean
 
 async def send_chunked_message(ctx, header: str, lines: list):
@@ -281,10 +286,12 @@ def resolve_nf_shortcut(data, token: str):
     display_label = custom_nf_name if custom_nf_name else f"{flag} {country_label}"
 
     sender = None
+    artist = None
     songs = []
 
     if isinstance(nf_obj, dict):
         sender = nf_obj.get("sender")
+        artist = nf_obj.get("artist")
         if "rounds" in nf_obj and isinstance(nf_obj["rounds"], dict):
             rounds_dict = nf_obj["rounds"]
             if round_part:
@@ -329,6 +336,7 @@ def resolve_nf_shortcut(data, token: str):
         "round_name": round_part,
         "songs": songs,
         "sender": sender,
+        "artist": artist,
         "db_key": db_key,
         "title": title
     }
@@ -420,14 +428,15 @@ async def codes(ctx, target: str = None, stage: str = None):
         if nf_info["error"]:
             await ctx.send(nf_info["error"])
             return
-        songs = sorted(nf_info["songs"], key=get_nf_song_title_sort_key)
+        nf_artist = nf_info.get("artist")
+        songs = sorted(nf_info["songs"], key=lambda s: get_nf_song_title_sort_key(s, nf_artist))
         nf_sender = nf_info["sender"]
         sender_text = f" by **{nf_sender}**" if nf_sender else ""
         header = f"🎶 **Participants for {nf_info['title']}{sender_text} ({len(songs)} total - Alphabetical by title):**\n"
         lines = []
         for song in songs:
             code, _, _ = parse_nf_song_entry(song)
-            formatted_song = format_nf_song_entry(song)
+            formatted_song = format_nf_song_entry(song, nf_artist)
             lines.append(f"`{code}` {formatted_song}\n")
         await send_chunked_message(ctx, header, lines)
         return
@@ -495,6 +504,7 @@ async def submit(ctx, target: str, *args):
         is_nf = True
         songs = nf_info["songs"]
         nf_sender = nf_info["sender"]
+        nf_artist = nf_info.get("artist")
         db_key = nf_info["db_key"]
         base_title = nf_info["title"]
         sender_text = f" by **{nf_sender}**" if nf_sender else ""
@@ -510,6 +520,7 @@ async def submit(ctx, target: str, *args):
             code_to_index[normalize_text(title_part)] = idx
     else:
         is_nf = False
+        nf_artist = None
         edition = target.lower()
         if edition not in data:
             await ctx.send("❌ Edition not found!")
@@ -611,7 +622,7 @@ async def submit(ctx, target: str, *args):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
         if num <= len(songs):
             if is_nf:
-                formatted_entry = format_nf_song_entry(songs[num - 1])
+                formatted_entry = format_nf_song_entry(songs[num - 1], nf_artist)
             else:
                 formatted_entry = format_song_with_flag(songs[num - 1], show_names)
             lines.append(f"**{pos + 1}.** {formatted_entry} — **{points} pts**\n")
@@ -632,11 +643,13 @@ async def global_cmd(ctx, target: str, stage: str = None):
         songs = nf_info["songs"]
         db_key = nf_info["db_key"]
         nf_sender = nf_info["sender"]
+        nf_artist = nf_info.get("artist")
         base_title = nf_info["title"]
         sender_text = f" by **{nf_sender}**" if nf_sender else ""
         title_display = f"{base_title}{sender_text}"
     else:
         is_nf = False
+        nf_artist = None
         edition = target.lower()
         if stage:
             stage = stage.lower()
@@ -670,7 +683,7 @@ async def global_cmd(ctx, target: str, stage: str = None):
     lines = []
     for pos, (song, points) in enumerate(sorted_ranking, start=1):
         if is_nf:
-            formatted_entry = format_nf_song_entry(song)
+            formatted_entry = format_nf_song_entry(song, nf_artist)
         else:
             formatted_entry = format_song_with_flag(song, show_names)
         lines.append(f"**{pos}.** {formatted_entry} — **{points} pts**\n")
@@ -940,6 +953,7 @@ async def winners(ctx, edition: str = None):
             custom_nf_name = nf_obj.get("name") if isinstance(nf_obj, dict) else None
             display_country_label = custom_nf_name if custom_nf_name else country_name
             nf_sender = nf_obj.get("sender") if isinstance(nf_obj, dict) else None
+            nf_artist = nf_obj.get("artist") if isinstance(nf_obj, dict) else None
             
             country_display_str = f"**{display_country_label}**"
             if nf_sender:
@@ -980,7 +994,7 @@ async def winners(ctx, edition: str = None):
                 sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
                 if sorted_ranking:
                     winner_song, winner_pts = sorted_ranking[0]
-                    song_display = format_nf_song_entry(winner_song)
+                    song_display = format_nf_song_entry(winner_song, nf_artist)
                     lines.append(f"• {prefix_flag}{country_display_str}: {song_display} (**{winner_pts} pts**)\n")
             else:
                 lines.append(f"• {prefix_flag}{country_display_str}: *No votes recorded*\n")
@@ -1084,6 +1098,7 @@ async def pwinners(ctx, *, args: str = None):
             custom_nf_name = nf_obj.get("name") if isinstance(nf_obj, dict) else None
             display_country_label = custom_nf_name if custom_nf_name else country_name
             nf_sender = nf_obj.get("sender") if isinstance(nf_obj, dict) else None
+            nf_artist = nf_obj.get("artist") if isinstance(nf_obj, dict) else None
 
             country_display_str = f"**{display_country_label}**"
             if nf_sender:
@@ -1118,7 +1133,7 @@ async def pwinners(ctx, *, args: str = None):
             if category_votes and user_id in category_votes and songs:
                 user_numbers = category_votes[user_id]
                 if user_numbers and user_numbers[0] <= len(songs):
-                    song_display = format_nf_song_entry(songs[user_numbers[0] - 1])
+                    song_display = format_nf_song_entry(songs[user_numbers[0] - 1], nf_artist)
                     lines.append(f"• {prefix_flag}{country_display_str}: {song_display} (**12 pts**)\n")
 
         if not lines:
@@ -1178,6 +1193,7 @@ async def view_edition(ctx, target: str, *args):
         is_nf = True
         songs = nf_info["songs"]
         nf_sender = nf_info["sender"]
+        nf_artist = nf_info.get("artist")
         db_key = nf_info["db_key"]
         base_title = nf_info["title"]
         sender_text = f" by **{nf_sender}**" if nf_sender else ""
@@ -1185,6 +1201,7 @@ async def view_edition(ctx, target: str, *args):
         user_query = " ".join(args) if args else None
     else:
         is_nf = False
+        nf_artist = None
         edition = target.lower()
         if edition not in data:
             await ctx.send("❌ Edition not found!")
@@ -1239,7 +1256,7 @@ async def view_edition(ctx, target: str, *args):
         points = ESC_POINTS[pos] if pos < len(ESC_POINTS) else 0
         if num <= len(songs):
             if is_nf:
-                formatted_entry = format_nf_song_entry(songs[num - 1])
+                formatted_entry = format_nf_song_entry(songs[num - 1], nf_artist)
             else:
                 formatted_entry = format_song_with_flag(songs[num - 1], show_names)
             lines.append(f"**{pos + 1}.** {formatted_entry} — **{points} pts**\n")
