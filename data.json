@@ -598,6 +598,19 @@
             "kow - Salem Al Fakir - Keep On Walking"
           ]
         }
+      },
+      "MC": {
+        "name": "Grande Sélection 1",
+        "sender": "Alex",
+        "songs": [
+          "ecx - Vendredi sur Mer - Écoute chérie",
+          "pfx - Slimane - Première fois",
+          "tti - La Zarra - Tu t’en iras",
+          "sls - Vanille - Suivre le soleil",
+          "mjj - Brigitte Bardot - Moi je joue",
+          "tvx - CLIO - T'as vu",
+          "mgx - Helena - Mauvais Garçon"
+        ]
       }
     }
   }
