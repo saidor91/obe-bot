@@ -668,6 +668,44 @@
             "obx - Ryk - Oh Boy"
           ]
         }
+      },
+      "HU": {
+        "name": "Választás Magyarországnak 1",
+        "sender": "Feleque",
+        "songs": [
+          "aha - Kattos, mollinoe - aha",
+          "sae - Mehringer, BALKAN VIP, sosehol - SZAR AZ ÉLET",
+          "bvx - Kharagoz - BÚS VIHAROK",
+          "nix - YoungBoy Rallo, Eva Barta - Nem iszok",
+          "var - Dzsúdló, Azahriah - Várnék",
+          "get - Kain - Getto",
+          "vac - leholegacy, DZSINDZSER - Vacsi",
+          "xxx - Grasa, ekhoe - 1-1-1"
+        ]
+      },
+      "FI": {
+        "name": "Perkele Perti Lopullinen 1",
+        "sender": "Beni",
+        "artist": "Pertti Kurikan Nimipäivät",
+        "songs": [
+          "keh - Kehitysvammainen",
+          "kkk - Kuus Kuppia Kahvia",
+          "kal - Kallioon!",
+          "mhx - Mies Haisee",
+          "puh - Puhevika"
+        ]
+      },
+      "MC": {
+        "name": "La Voix du Monaco 1",
+        "sender": "Alex",
+        "songs": [
+          "stb - Marie Laforêt - Saint Tropez Blues",
+          "vdx - La Zarra - Vie d'artist",
+          "oeb - Louane - On était beau",
+          "xxx - Barbara Pravi - 365",
+          "mlx - Alizée - Moi... Lolita",
+          "lpp - Manon Lisa - Le Petit Pêcheur"
+        ]
       }
     }
   }
