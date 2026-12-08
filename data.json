@@ -745,6 +745,20 @@
             "npp - Metalinda - Na plný plyn a na plnú lásku"
           ]
         }
+      },
+      "HU": {
+        "name": "Választás Magyarországnak 2",
+        "sender": "Feleque",
+        "songs": [
+          "okx - Kattos, bit2high, madben - OK",
+          "loc - Bruno x Spacc, Kútvölgyi Sára - Loca",
+          "tel - Follow The Flow - Tél",
+          "hkx - YoungBoy Rallo - Hogyha keresel",
+          "kor - Azahriah - 3korty",
+          "kab - Szlimmy, Caanis, Buzás Bence - Kabát",
+          "dfx - ALEE - DÉLUTÁN FÉL 6",
+          "gri - Kállay Saunders - Grind"
+        ]
       }
     }
   }
