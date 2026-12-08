@@ -759,6 +759,44 @@
           "dfx - ALEE - DÉLUTÁN FÉL 6",
           "gri - Kállay Saunders - Grind"
         ]
+      },
+      "SE": {
+        "name": "Sånguttagningen 2",
+        "sender": "Adde",
+        "rounds": {
+          "sf1": [
+            "sdf - Sean Banan - Sean den förste Banan",
+            "snp - Scarlet - Sweet n' Psycho",
+            "iix - Bolaget - Ikväll Igen",
+            "bal - Malou Prytz - Ballerina",
+            "bvx - Babblarna - Babblarnas Vaggvisa",
+            "sfu - Smash Into Pieces - Six Feet Under"
+          ],
+          "sf2": [
+            "bwx - Felicia - Black Widow",
+            "syx - Charlotte Perrelli - Still Young",
+            "fdl - Theo feat Kharma - Förlora dig långsamt",
+            "oao - Klara Hammarström - On and On and On",
+            "ful - Rolandz - Fuldans",
+            "wig - Maria Sur - When I'm Gone"
+          ],
+          "wildcard": [
+            "stn - Alcazar - Stay the Night",
+            "oao - Klara Hammarström - On and On and On",
+            "kom - Timoteij - Kom",
+            "cmx - Måns Zelmerlöw - Cara Mia",
+            "iix - Bolaget - Ikväll Igen"
+          ],
+          "final": [
+            "snp - Scarlet - Sweet n' Psycho",
+            "bal - Malou Prytz - Ballerina",
+            "sfu - Smash Into Pieces - Six Feet Under",
+            "fdl - Theo feat Kharma - Förlora dig långsamt",
+            "ful - Rolandz - Fuldans",
+            "wig - Maria Sur - When I'm Gone",
+            "cmx - Måns Zelmerlöw - Cara Mia"
+          ]
+        }
       }
     }
   }
