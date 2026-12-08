@@ -707,6 +707,45 @@
           "lpp - Manon Lisa - Le Petit Pêcheur"
         ]
       }
+    },
+    "gsc4": {
+      "SK": {
+        "name": "Hlas za Slovensko 7",
+        "sender": "Audicesian",
+        "rounds": {
+          "sf1": [
+            "zav - Iné Kafe - Záverečná",
+            "ddx - Katarína Maliková - Dínom Dánom",
+            "sla - Kristína - Slamky",
+            "vcm - Jana Kirschner - V cudzom meste",
+            "kst - Nocadeň - Keď skončí táto noc",
+            "zab - Veronika Rabada - Zabudni",
+            "kcp - Zuzana Smatanová - Ktovie či práve",
+            "kps - Fallgrapp & the Curly Simon - Keď padal sneh"
+          ],
+          "sf2": [
+            "oso - IMT Smile - Opri sa o mňa",
+            "flx - Bulp - Far light",
+            "pbo - Hrdza - Pod božími oknami",
+            "mcv - Billy Barman - Mladým chýba vojna",
+            "rsx - Desmod - 100 rokov samoty",
+            "cfy - Papyllon - Crazy for you",
+            "vyc - Sám sebou - Východniari",
+            "poz - Porsche Boy, Wen & Blanch - Pozri"
+          ],
+          "final": [
+            "kst - Nocadeň - Keď skončí táto noc",
+            "zab - Veronika Rabada - Zabudni",
+            "kcp - Zuzana Smatanová - Ktovie či práve",
+            "kps - Fallgrapp & the Curly Simon - Keď padal sneh",
+            "rsx - Desmod - 100 rokov samoty",
+            "cfy - Papyllon - Crazy for you",
+            "vyc - Sám sebou - Východniari",
+            "poz - Porsche Boy, Wen & Blanch - Pozri",
+            "npp - Metalinda - Na plný plyn a na plnú lásku"
+          ]
+        }
+      }
     }
   }
 }
