@@ -207,120 +207,132 @@ def format_nf_song_entry(song_entry: str, default_artist: str = None) -> str:
     return song_clean
 
 
-def _trim_embed_label(text: str, max_len: int = 34) -> str:
-    if len(text) <= max_len:
-        return text
-    return text[: max_len - 1].rstrip() + "…"
+def _format_entry_line(item: dict, show_meta: bool = False) -> str:
+    badge_raw = item.get("badge")
+    if badge_raw is not None:
+        badge = f"`{badge_raw}`"
+    elif item.get("rank") is not None:
+        badge = f"`{int(item['rank']):02d}`"
+    else:
+        badge = ""
+
+    code = item.get("code", "")
+    flag = get_flag_emoji(code) if code else ""
+    label = item.get("label", "")
+    meta = item.get("meta", "")
+
+    prefix_parts = [p for p in (badge, flag, label) if p]
+    line = " ".join(prefix_parts)
+
+    if show_meta and meta:
+        line += f" — **{meta}**"
+    elif meta and item.get("force_meta"):
+        line += f" — {meta}"
+
+    return line
 
 
-def _format_embed_column(items: list[dict], show_points: bool = False) -> str:
-    lines = []
-    for item in items:
-        rank_badge = f"`{int(item['rank']):02d}`"
-        flag = get_flag_emoji(item.get("code", ""))
-        raw_label = item.get("label", "")
-        meta = item.get("meta", "")
+def _split_lines_into_field_blocks(items: list[dict], show_meta: bool = False, max_chars: int = 1000) -> list[tuple[str, str]]:
+    """
+    Suddivide una lista di elementi in blocchi da <= 1000 caratteri per rispettare
+    il limite di 1024 caratteri per field di Discord senza mai tagliare le scritte.
+    Restituisce una lista di tuple (nome_header, testo_valore).
+    """
+    blocks = []
+    current_lines = []
+    current_len = 0
+    block_start_idx = 0
 
-        if show_points and meta:
-            label = _trim_embed_label(raw_label, max_len=27)
-            lines.append(f"{rank_badge} {flag} {label} • **{meta}**")
+    for idx, item in enumerate(items):
+        line = _format_entry_line(item, show_meta=show_meta)
+        line_len = len(line) + 1
+        if current_lines and (current_len + line_len > max_chars):
+            start_lbl = items[block_start_idx].get("range_label") or str(items[block_start_idx].get("rank", block_start_idx + 1))
+            end_lbl = items[idx - 1].get("range_label") or str(items[idx - 1].get("rank", idx))
+            header = f"{start_lbl}-{end_lbl}" if start_lbl != end_lbl else str(start_lbl)
+            blocks.append((header, "\n".join(current_lines)))
+            current_lines = [line]
+            current_len = len(line)
+            block_start_idx = idx
         else:
-            label = _trim_embed_label(raw_label, max_len=34)
-            lines.append(f"{rank_badge} {flag} {label}")
+            current_lines.append(line)
+            current_len += line_len
 
-    text = "\n".join(lines)
-    if len(text) > 1020:
-        # Taglio di sicurezza sotto il limite Discord di 1024 caratteri per field
-        safe_lines = []
-        total_len = 0
-        for line in lines:
-            if total_len + len(line) + 1 > 1020:
-                break
-            safe_lines.append(line)
-            total_len += len(line) + 1
-        text = "\n".join(safe_lines)
-    return text or "\u200b"
+    if current_lines:
+        start_lbl = items[block_start_idx].get("range_label") or str(items[block_start_idx].get("rank", block_start_idx + 1))
+        end_lbl = items[-1].get("range_label") or str(items[-1].get("rank", len(items)))
+        header = f"{start_lbl}-{end_lbl}" if start_lbl != end_lbl else str(start_lbl)
+        blocks.append((header, "\n".join(current_lines)))
+
+    return blocks
 
 
-async def send_ranking_embed(
+async def send_unified_embed(
     ctx,
     title: str,
     entries: list[dict],
     target_user=None,
     extra_footer: str = "",
-    show_points: bool = False,
+    show_meta: bool = False,
+    two_columns: bool = True,
 ):
     """
-    Invia un Discord Embed in stile Eurovision Bot con colonne affiancate (es. 1-8 e 9-16),
-    badge monospace, bandiere e footer con ID utente e timestamp.
+    Invia UN SINGOLO messaggio con un Discord Embed largo (stile Eurovision Bot)
+    con colonne affiancate e senza alcun troncamento del testo.
     """
     if not entries:
         return
 
-    # Suddivisione in blocchi da max 16 elementi per embed (8 a sinistra + 8 a destra)
-    # Se sono <= 16 (es. 16 -> 1-8 e 9-16, oppure 10 -> 1-5 e 6-10) entra in un unico embed.
-    chunk_size = 16
-    chunks = [entries[i : i + chunk_size] for i in range(0, len(entries), chunk_size)]
+    # Larghezza minima garantita dell'embed tramite spazio non interrompibile invisibile
+    wide_spacer = "\u200b" + ("\u00A0" * 95)
 
-    for chunk_idx, chunk in enumerate(chunks):
-        embed_title = title if chunk_idx == 0 else f"{title} (cont.)"
-        embed = discord.Embed(
-            title=embed_title,
-            color=EMBED_ACCENT_COLOR,
-            timestamp=datetime.now(timezone.utc),
-        )
+    embed = discord.Embed(
+        title=title[:256],
+        description=wide_spacer,
+        color=EMBED_ACCENT_COLOR,
+        timestamp=datetime.now(timezone.utc),
+    )
 
-        if len(chunk) <= 4:
-            start_rank = chunk[0]["rank"]
-            end_rank = chunk[-1]["rank"]
-            field_name = f"{start_rank}-{end_rank}" if start_rank != end_rank else f"{start_rank}"
-            embed.add_field(
-                name=field_name,
-                value=_format_embed_column(chunk, show_points=show_points),
-                inline=False,
-            )
-        else:
-            mid = (len(chunk) + 1) // 2
-            left_items = chunk[:mid]
-            right_items = chunk[mid:]
+    if not two_columns or len(entries) <= 4:
+        blocks = _split_lines_into_field_blocks(entries, show_meta=show_meta)
+        for header, val in blocks:
+            embed.add_field(name=header, value=val, inline=False)
+    else:
+        mid = (len(entries) + 1) // 2
+        left_items = entries[:mid]
+        right_items = entries[mid:]
 
-            left_name = f"{left_items[0]['rank']}-{left_items[-1]['rank']}"
-            embed.add_field(
-                name=left_name,
-                value=_format_embed_column(left_items, show_points=show_points),
-                inline=True,
-            )
+        left_blocks = _split_lines_into_field_blocks(left_items, show_meta=show_meta)
+        right_blocks = _split_lines_into_field_blocks(right_items, show_meta=show_meta)
 
-            if right_items:
-                right_name = f"{right_items[0]['rank']}-{right_items[-1]['rank']}"
-                embed.add_field(
-                    name=right_name,
-                    value=_format_embed_column(right_items, show_points=show_points),
-                    inline=True,
-                )
+        max_rows = max(len(left_blocks), len(right_blocks))
+        for r in range(max_rows):
+            if r < len(left_blocks):
+                l_head, l_val = left_blocks[r]
+                embed.add_field(name=l_head, value=l_val, inline=True)
+            else:
+                embed.add_field(name="\u200b", value="\u200b", inline=True)
 
-        footer_parts = []
-        if target_user:
-            footer_parts.append(f"User ID: {target_user.id}")
-        if extra_footer:
-            footer_parts.append(extra_footer)
+            if r < len(right_blocks):
+                r_head, r_val = right_blocks[r]
+                embed.add_field(name=r_head, value=r_val, inline=True)
+            else:
+                embed.add_field(name="\u200b", value="\u200b", inline=True)
 
-        if footer_parts:
-            embed.set_footer(text=" | ".join(footer_parts))
+            # Se ci sono più coppie di righe impilate, forza una nuova riga a 2 colonne
+            if max_rows > 1 and r < max_rows - 1:
+                embed.add_field(name="\u200b", value="\u200b", inline=False)
 
-        await ctx.send(embed=embed)
+    footer_parts = []
+    if target_user:
+        footer_parts.append(f"User ID: {target_user.id}")
+    if extra_footer:
+        footer_parts.append(extra_footer)
 
+    if footer_parts:
+        embed.set_footer(text=" | ".join(footer_parts))
 
-async def send_chunked_message(ctx, header: str, lines: list):
-    current_msg = header
-    for line in lines:
-        if len(current_msg) + len(line) > 1950:
-            await ctx.send(current_msg)
-            current_msg = line
-        else:
-            current_msg += line
-    if current_msg.strip():
-        await ctx.send(current_msg)
+    await ctx.send(embed=embed)
 
 
 def load_json(filename):
@@ -566,14 +578,26 @@ async def codes(ctx, target: str = None, stage: str = None):
         nf_artist = nf_info.get("artist")
         songs = sorted(nf_info["songs"], key=lambda s: get_nf_song_title_sort_key(s, nf_artist))
         nf_sender = nf_info["sender"]
-        sender_text = f" by **{nf_sender}**" if nf_sender else ""
-        header = f"🎶 **Participants for {nf_info['title']}{sender_text} ({len(songs)} total - Alphabetical by title):**\n"
-        lines = []
-        for song in songs:
+        sender_text = f" • by {nf_sender}" if nf_sender else ""
+        title_display = f"{nf_info['title']} • Participants{sender_text}"
+
+        entries = []
+        for idx, song in enumerate(songs, start=1):
             code, _, _ = parse_nf_song_entry(song)
             formatted_song = format_nf_song_entry(song, nf_artist)
-            lines.append(f"`{code}` {formatted_song}\n")
-        await send_chunked_message(ctx, header, lines)
+            entries.append({
+                "rank": idx,
+                "badge": code,
+                "label": formatted_song,
+            })
+
+        await send_unified_embed(
+            ctx,
+            title_display,
+            entries,
+            extra_footer=f"Total: {len(songs)} (Alphabetical by title)",
+            show_meta=False,
+        )
         return
 
     edition = target.lower()
@@ -616,15 +640,29 @@ async def codes(ctx, target: str = None, stage: str = None):
 
     sorted_songs = sorted(songs, key=get_sort_key)
     formatted_edition_title = format_edition_name(raw_key_name)
+    title_display = f"{formatted_edition_title} • Participants"
 
-    header = f"🎶 **Participants for `{formatted_edition_title}` ({len(sorted_songs)} total - Alphabetical):**\n"
-    lines = []
-    for song in sorted_songs:
-        code, _, _ = parse_song_entry(song)
-        formatted_song = format_song_with_flag(song, show_names)
-        lines.append(f"`{code}` {formatted_song}\n")
+    entries = []
+    for idx, song in enumerate(sorted_songs, start=1):
+        code, song_clean, sender = parse_song_entry(song)
+        country_name = COUNTRY_NAMES.get(code, code)
+        label = f"**{country_name}** - {song_clean}"
+        if show_names and sender:
+            label += f" ({sender})"
+        entries.append({
+            "rank": idx,
+            "badge": code,
+            "code": code,
+            "label": label,
+        })
 
-    await send_chunked_message(ctx, header, lines)
+    await send_unified_embed(
+        ctx,
+        title_display,
+        entries,
+        extra_footer=f"Total: {len(sorted_songs)} (Alphabetical)",
+        show_meta=False,
+    )
 
 
 # 2. COMMAND: !submit
@@ -765,13 +803,13 @@ async def submit(ctx, target: str, *args):
                 label = f"{song_clean} ({sender})" if (show_names and sender) else song_clean
             entries.append({"rank": pos + 1, "code": code, "label": label, "meta": f"{points} pts"})
 
-    await send_ranking_embed(
+    await send_unified_embed(
         ctx,
         title_display,
         entries,
         target_user=ctx.author,
         extra_footer="Ranking saved",
-        show_points=False,
+        show_meta=False,
     )
 
 
@@ -835,12 +873,12 @@ async def global_cmd(ctx, target: str, stage: str = None):
             label = f"{song_clean} ({sender})" if (show_names and sender) else song_clean
         entries.append({"rank": pos, "code": code, "label": label, "meta": f"{points} pts"})
 
-    await send_ranking_embed(
+    await send_unified_embed(
         ctx,
         title_display,
         entries,
         extra_footer=f"Voters: {len(category_votes)}",
-        show_points=True,
+        show_meta=True,
     )
 
 
@@ -932,15 +970,34 @@ async def bias_cmd(ctx, *, args: str = None):
     sorted_bias = sorted(bias_averages.items(), key=lambda x: x[1][0], reverse=True)
 
     title_type = "User Bias Ranking" if mode == "user" else "Country Bias Ranking"
-    header = f"📊 **{title_type} for {target_user.display_name}** (Average % across editions):\n"
-    lines = []
+    title_display = f"{title_type} • {target_user.display_name}"
 
+    entries = []
     for pos, (key, (avg_pct, count)) in enumerate(sorted_bias, start=1):
-        ed_label = "edition" if count == 1 else "editions"
-        display_label = get_country_display(key) if mode == "country" else f"👤 **{key}**"
-        lines.append(f"**{pos}.** {display_label} — **{avg_pct:.1f}%** *({count} {ed_label})*\n")
+        ed_label = "ed." if count == 1 else "eds."
+        if mode == "country":
+            country_name = COUNTRY_NAMES.get(key, key)
+            entries.append({
+                "rank": pos,
+                "code": key,
+                "label": country_name,
+                "meta": f"{avg_pct:.1f}% ({count} {ed_label})",
+            })
+        else:
+            entries.append({
+                "rank": pos,
+                "label": f"👤 {key}",
+                "meta": f"{avg_pct:.1f}% ({count} {ed_label})",
+            })
 
-    await send_chunked_message(ctx, header, lines)
+    await send_unified_embed(
+        ctx,
+        title_display,
+        entries,
+        target_user=target_user,
+        extra_footer="Average % across editions",
+        show_meta=True,
+    )
 
 
 # 3c. COMMAND: !clog
@@ -1011,6 +1068,8 @@ async def clog_cmd(ctx, *, args: str = None):
             if not target_code:
                 target_code = q_upper[:2]
 
+    show_names_val = should_show_names(str(ctx.author.id))
+
     for edition, ed_data in data.items():
         if edition == "nf":
             continue
@@ -1039,17 +1098,16 @@ async def clog_cmd(ctx, *, args: str = None):
 
             if matched:
                 formatted_edition_title = format_edition_name(edition)
-                show_names_val = should_show_names(str(ctx.author.id))
-                formatted_song = format_song_with_flag(song_entry, show_names_val)
+                song_str = f"{song_clean} ({sender_str})" if (show_names_val and sender_str) else song_clean
 
                 if user_has_voted:
                     try:
                         user_rank = user_numbers.index(global_idx + 1) + 1
-                        results.append((formatted_edition_title, formatted_song, f"**{user_rank}° / {len(songs)}**", False))
+                        results.append((edition.upper(), code, formatted_edition_title, song_str, f"{user_rank}° / {len(songs)}", False))
                     except ValueError:
-                        results.append((formatted_edition_title, formatted_song, "❌ **Not ranked**", True))
+                        results.append((edition.upper(), code, formatted_edition_title, song_str, "Not ranked", True))
                 else:
-                    results.append((formatted_edition_title, formatted_song, "❌ **Not ranked**", True))
+                    results.append((edition.upper(), code, formatted_edition_title, song_str, "Not ranked", True))
 
     if not results:
         if mode == "country":
@@ -1058,17 +1116,39 @@ async def clog_cmd(ctx, *, args: str = None):
             await ctx.send(f"📭 No results found for sender `{query}` in any edition.")
         return
 
-    header_label = f"Country Log (Total): {query.upper()}" if mode == "country" else f"User Log (Total): {query}"
-    header = f"📜 **{header_label} (for {target_user.display_name}):**\n"
-    lines = []
+    if mode == "country":
+        c_name = COUNTRY_NAMES.get(target_code, query.upper())
+        flag = get_flag_emoji(target_code)
+        title_display = f"{flag} {c_name} • Country Log of {target_user.display_name}"
+    else:
+        title_display = f"👤 {query} • User Log of {target_user.display_name}"
 
-    for ed_title, song_str, status_str, is_not_ranked in results:
+    entries = []
+    for idx, (ed_badge, code, ed_title, song_str, status_str, is_not_ranked) in enumerate(results, start=1):
         if is_not_ranked:
-            lines.append(f"• **{ed_title}**: ~~{song_str}~~ — {status_str}\n")
+            label = f"~~{ed_title}: {song_str}~~"
+            meta = f"❌ {status_str}"
         else:
-            lines.append(f"• **{ed_title}**: {song_str} — {status_str}\n")
+            label = f"**{ed_title}**: {song_str}"
+            meta = f"**{status_str}**"
 
-    await send_chunked_message(ctx, header, lines)
+        entries.append({
+            "rank": idx,
+            "badge": ed_badge,
+            "code": code,
+            "label": label,
+            "meta": meta,
+            "force_meta": True,
+        })
+
+    await send_unified_embed(
+        ctx,
+        title_display,
+        entries,
+        target_user=target_user,
+        extra_footer=f"Entries: {len(entries)}",
+        show_meta=False,
+    )
 
 
 # 4. COMMAND: !winners
@@ -1150,18 +1230,18 @@ async def winners(ctx, edition: str = None):
                     entries.append({
                         "rank": idx,
                         "code": nf_country.upper(),
-                        "label": f"{display_country_label}{sender_suffix}: {song_display}",
+                        "label": f"**{display_country_label}**{sender_suffix}: {song_display}",
                         "meta": f"{winner_pts} pts",
                     })
             else:
                 entries.append({
                     "rank": idx,
                     "code": nf_country.upper(),
-                    "label": f"{display_country_label}{sender_suffix}: No votes",
+                    "label": f"**{display_country_label}**{sender_suffix}: *No votes*",
                     "meta": "0 pts",
                 })
 
-        await send_ranking_embed(ctx, title_display, entries, show_points=True)
+        await send_unified_embed(ctx, title_display, entries, show_meta=True)
         return
 
     entries = []
@@ -1198,7 +1278,7 @@ async def winners(ctx, edition: str = None):
                 entries.append({
                     "rank": idx,
                     "code": code,
-                    "label": f"{formatted_edition_title}: {song_clean}{sender_str}",
+                    "label": f"**{formatted_edition_title}**: {song_clean}{sender_str}",
                     "meta": f"{winner_pts} pts",
                 })
 
@@ -1206,7 +1286,7 @@ async def winners(ctx, edition: str = None):
         await ctx.send("📭 No votes have been cast in any edition yet.")
         return
 
-    await send_ranking_embed(ctx, "Globalvision • Winners", entries, show_points=True)
+    await send_unified_embed(ctx, "Globalvision • Winners", entries, show_meta=True)
 
 
 # 5. COMMAND: !pwinners (!pwinners [user] or !pwinners gsc1 [user])
@@ -1304,7 +1384,7 @@ async def pwinners(ctx, *, args: str = None):
                     entries.append({
                         "rank": idx,
                         "code": nf_country.upper(),
-                        "label": f"{display_country_label}{sender_suffix}: {song_display}",
+                        "label": f"**{display_country_label}**{sender_suffix}: {song_display}",
                         "meta": "12 pts",
                     })
 
@@ -1312,7 +1392,7 @@ async def pwinners(ctx, *, args: str = None):
             await ctx.send(f"📭 {target_user.display_name} hasn't submitted any National Final rankings for **{formatted_ed}** yet!")
             return
 
-        await send_ranking_embed(ctx, title_display, entries, target_user=target_user, show_points=False)
+        await send_unified_embed(ctx, title_display, entries, target_user=target_user, show_meta=False)
         return
 
     show_names = should_show_names(str(ctx.author.id))
@@ -1349,7 +1429,7 @@ async def pwinners(ctx, *, args: str = None):
                     entries.append({
                         "rank": idx,
                         "code": code,
-                        "label": f"{formatted_edition_title}: {song_clean}{sender_str}",
+                        "label": f"**{formatted_edition_title}**: {song_clean}{sender_str}",
                         "meta": "12 pts",
                     })
 
@@ -1357,12 +1437,12 @@ async def pwinners(ctx, *, args: str = None):
         await ctx.send(f"📭 {target_user.display_name} hasn't submitted any rankings yet!")
         return
 
-    await send_ranking_embed(
+    await send_unified_embed(
         ctx,
         f"Personal Winners • {target_user.display_name}",
         entries,
         target_user=target_user,
-        show_points=False,
+        show_meta=False,
     )
 
 
@@ -1452,12 +1532,12 @@ async def view_edition(ctx, target: str, *args):
                 label = f"{song_clean} ({sender})" if (show_names and sender) else song_clean
             entries.append({"rank": pos + 1, "code": code, "label": label, "meta": f"{points} pts"})
 
-    await send_ranking_embed(
+    await send_unified_embed(
         ctx,
         title_display,
         entries,
         target_user=target_user,
-        show_points=False,
+        show_meta=False,
     )
 
 
