@@ -42,6 +42,7 @@ settings_collection = db["settings"]
 
 ESC_POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1]
 EMBED_ACCENT_COLOR = 0xFF2A85
+CLOG_ACCENT_COLOR = 0x1DB954
 
 COUNTRY_NAMES = {
     "AD": "Andorra", "AE": "United Arab Emirates", "AF": "Afghanistan", "AG": "Antigua and Barbuda",
@@ -97,6 +98,22 @@ def get_flag_emoji(code: str) -> str:
     return "🏳️"
 
 
+def get_flag_thumbnail_url(code: str) -> str | None:
+    code = code.upper()
+    iso = "gb" if code == "UK" else code.lower()
+    if len(iso) == 2 and iso.isalpha() and iso != "xk":
+        return f"https://flagcdn.com/w160/{iso}.png"
+    return None
+
+
+def get_ordinal(n: int) -> str:
+    if 11 <= (n % 100) <= 13:
+        suffix = "th"
+    else:
+        suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
 def get_country_display(code: str) -> str:
     code = code.upper()
     flag = get_flag_emoji(code)
@@ -120,6 +137,16 @@ def format_edition_name(raw_key: str) -> str:
         formatted += f" ({stage_name})"
 
     return formatted
+
+
+def format_edition_badge(raw_key: str) -> str:
+    ed_raw = raw_key.split("_")[0].lower()
+    if "duos" in ed_raw:
+        return "DUOS"
+    match = re.search(r"\d+", ed_raw)
+    if match:
+        return match.group()
+    return ed_raw.upper()
 
 
 def normalize_text(text: str) -> str:
@@ -233,11 +260,6 @@ def _format_entry_line(item: dict, show_meta: bool = False) -> str:
 
 
 def _split_lines_into_field_blocks(items: list[dict], show_meta: bool = False, max_chars: int = 1000) -> list[tuple[str, str]]:
-    """
-    Suddivide una lista di elementi in blocchi da <= 1000 caratteri per rispettare
-    il limite di 1024 caratteri per field di Discord senza mai tagliare le scritte.
-    Restituisce una lista di tuple (nome_header, testo_valore).
-    """
     blocks = []
     current_lines = []
     current_len = 0
@@ -276,14 +298,9 @@ async def send_unified_embed(
     show_meta: bool = False,
     two_columns: bool = True,
 ):
-    """
-    Invia UN SINGOLO messaggio con un Discord Embed largo (stile Eurovision Bot)
-    con colonne affiancate e senza alcun troncamento del testo.
-    """
     if not entries:
         return
 
-    # Larghezza minima garantita dell'embed tramite spazio non interrompibile invisibile
     wide_spacer = "\u200b" + ("\u00A0" * 95)
 
     embed = discord.Embed(
@@ -319,7 +336,6 @@ async def send_unified_embed(
             else:
                 embed.add_field(name="\u200b", value="\u200b", inline=True)
 
-            # Se ci sono più coppie di righe impilate, forza una nuova riga a 2 colonne
             if max_rows > 1 and r < max_rows - 1:
                 embed.add_field(name="\u200b", value="\u200b", inline=False)
 
@@ -333,6 +349,37 @@ async def send_unified_embed(
         embed.set_footer(text=" | ".join(footer_parts))
 
     await ctx.send(embed=embed)
+
+
+class ClogPaginationView(discord.ui.View):
+    def __init__(self, embeds: list[discord.Embed], labels: list[str], author_id: int, timeout: float = 180.0):
+        super().__init__(timeout=timeout)
+        self.embeds = embeds
+        self.author_id = author_id
+        self.current_page = len(embeds) - 1  # Mostra di default l'ultima pagina (come lo screenshot 1997-2026)
+
+        for idx, label in enumerate(labels):
+            style = discord.ButtonStyle.primary if idx == self.current_page else discord.ButtonStyle.secondary
+            btn = discord.ui.Button(label=label, style=style, custom_id=f"clog_page_{idx}")
+            btn.callback = self._make_callback(idx)
+            self.add_item(btn)
+
+    def _make_callback(self, page_idx: int):
+        async def callback(interaction: discord.Interaction):
+            if interaction.user.id != self.author_id:
+                await interaction.response.send_message(
+                    "Only the user who ran this command can switch pages.", ephemeral=True
+                )
+                return
+            self.current_page = page_idx
+            for i, child in enumerate(self.children):
+                if isinstance(child, discord.ui.Button):
+                    child.style = (
+                        discord.ButtonStyle.primary if i == page_idx else discord.ButtonStyle.secondary
+                    )
+            await interaction.response.edit_message(embed=self.embeds[page_idx], view=self)
+
+        return callback
 
 
 def load_json(filename):
@@ -1000,7 +1047,7 @@ async def bias_cmd(ctx, *, args: str = None):
     )
 
 
-# 3c. COMMAND: !clog
+# 3c. COMMAND: !clog (Identico allo screenshot: single column, ordinals, medals, summary & buttons)
 @bot.command(name="clog")
 async def clog_cmd(ctx, *, args: str = None):
     if not args:
@@ -1070,6 +1117,11 @@ async def clog_cmd(ctx, *, args: str = None):
 
     show_names_val = should_show_names(str(ctx.author.id))
 
+    wins_count = 0
+    second_count = 0
+    third_count = 0
+    last_count = 0
+
     for edition, ed_data in data.items():
         if edition == "nf":
             continue
@@ -1083,6 +1135,7 @@ async def clog_cmd(ctx, *, args: str = None):
         category_votes = get_votes_for_key(db_key)
         user_has_voted = (category_votes and user_id in category_votes)
         user_numbers = category_votes.get(user_id, []) if user_has_voted else []
+        total_songs = len(songs)
 
         for global_idx, song_entry in enumerate(songs):
             code, song_clean, sender_str = parse_song_entry(song_entry)
@@ -1097,17 +1150,36 @@ async def clog_cmd(ctx, *, args: str = None):
                     matched = True
 
             if matched:
-                formatted_edition_title = format_edition_name(edition)
+                ed_badge = format_edition_badge(edition)
                 song_str = f"{song_clean} ({sender_str})" if (show_names_val and sender_str) else song_clean
-
-                if user_has_voted:
-                    try:
-                        user_rank = user_numbers.index(global_idx + 1) + 1
-                        results.append((edition.upper(), code, formatted_edition_title, song_str, f"{user_rank}° / {len(songs)}", False))
-                    except ValueError:
-                        results.append((edition.upper(), code, formatted_edition_title, song_str, "Not ranked", True))
+                if mode == "user":
+                    flag_prefix = f"{get_flag_emoji(code)} "
                 else:
-                    results.append((edition.upper(), code, formatted_edition_title, song_str, "Not ranked", True))
+                    flag_prefix = ""
+
+                if user_has_voted and (global_idx + 1) in user_numbers:
+                    user_rank = user_numbers.index(global_idx + 1) + 1
+                    ord_str = get_ordinal(user_rank)
+
+                    medal = ""
+                    if user_rank == 1:
+                        wins_count += 1
+                        medal = " 👑"
+                    elif user_rank == 2:
+                        second_count += 1
+                        medal = " 🥈"
+                    elif user_rank == 3:
+                        third_count += 1
+                        medal = " 🥉"
+                    elif user_rank == total_songs and total_songs > 3:
+                        last_count += 1
+                        medal = " 🤡"
+
+                    line_str = f"`{ed_badge}` {flag_prefix}{song_str} - **{ord_str}** /{total_songs}{medal}"
+                    results.append((ed_badge, line_str))
+                else:
+                    line_str = f"`{ed_badge}` {flag_prefix}~~{song_str}~~"
+                    results.append((ed_badge, line_str))
 
     if not results:
         if mode == "country":
@@ -1118,37 +1190,44 @@ async def clog_cmd(ctx, *, args: str = None):
 
     if mode == "country":
         c_name = COUNTRY_NAMES.get(target_code, query.upper())
-        flag = get_flag_emoji(target_code)
-        title_display = f"{flag} {c_name} • Country Log of {target_user.display_name}"
+        title_display = f"Entries of {c_name} ranked by {target_user.display_name}"
+        thumb_url = get_flag_thumbnail_url(target_code)
     else:
-        title_display = f"👤 {query} • User Log of {target_user.display_name}"
+        title_display = f"Entries sent by {query} ranked by {target_user.display_name}"
+        thumb_url = None
 
-    entries = []
-    for idx, (ed_badge, code, ed_title, song_str, status_str, is_not_ranked) in enumerate(results, start=1):
-        if is_not_ranked:
-            label = f"~~{ed_title}: {song_str}~~"
-            meta = f"❌ {status_str}"
-        else:
-            label = f"**{ed_title}**: {song_str}"
-            meta = f"**{status_str}**"
-
-        entries.append({
-            "rank": idx,
-            "badge": ed_badge,
-            "code": code,
-            "label": label,
-            "meta": meta,
-            "force_meta": True,
-        })
-
-    await send_unified_embed(
-        ctx,
-        title_display,
-        entries,
-        target_user=target_user,
-        extra_footer=f"Entries: {len(entries)}",
-        show_meta=False,
+    summary_line = (
+        f"\n**Summary:** 👑 ×{wins_count} • 🥈 ×{second_count} • 🥉 ×{third_count} • 🤡 ×{last_count}"
     )
+
+    page_size = 17
+    pages = [results[i : i + page_size] for i in range(0, len(results), page_size)]
+    embeds = []
+    button_labels = []
+
+    for page in pages:
+        first_badge = page[0][0]
+        last_badge = page[-1][0]
+        btn_label = f"{first_badge}-{last_badge}" if first_badge != last_badge else str(first_badge)
+        button_labels.append(btn_label)
+
+        desc_lines = [item[1] for item in page]
+        description = "\n".join(desc_lines) + "\n" + summary_line
+
+        embed = discord.Embed(
+            title=title_display[:256],
+            description=description,
+            color=CLOG_ACCENT_COLOR,
+        )
+        if thumb_url:
+            embed.set_thumbnail(url=thumb_url)
+        embeds.append(embed)
+
+    if len(embeds) == 1:
+        await ctx.send(embed=embeds[0])
+    else:
+        view = ClogPaginationView(embeds=embeds, labels=button_labels, author_id=ctx.author.id)
+        await ctx.send(embed=embeds[-1], view=view)
 
 
 # 4. COMMAND: !winners
