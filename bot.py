@@ -1,6 +1,7 @@
 import discord
 from discord.ext import commands
 import json
+import math
 import os
 import re
 import unicodedata
@@ -43,6 +44,7 @@ settings_collection = db["settings"]
 ESC_POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1]
 EMBED_ACCENT_COLOR = 0xFF2A85
 CLOG_ACCENT_COLOR = 0x1DB954
+VALID_MODES = {"m-1", "m-2", "m-3", "m-4"}
 
 COUNTRY_NAMES = {
     "AD": "Andorra", "AE": "United Arab Emirates", "AF": "Afghanistan", "AG": "Antigua and Barbuda",
@@ -234,6 +236,76 @@ def format_nf_song_entry(song_entry: str, default_artist: str = None) -> str:
     return song_clean
 
 
+def compute_song_rankings(songs: list, category_votes: dict, mode: str = "m-1"):
+    """
+    Computes rankings for a list of songs given votes dict {user_id: [1-based song indices]}.
+    Returns a sorted list of tuples: (song, display_value_str).
+    - m-1: total points (descending)
+    - m-2: average rank (ascending)
+    - m-3: standard deviation of ranks (descending: most controversial to least controversial)
+    - m-4: count of 1st-place votes (descending)
+    """
+    mode = (mode or "m-1").lower()
+    fallback_rank = len(songs) + 1
+    ranks_per_song = {song: [] for song in songs}
+    points_per_song = {song: 0 for song in songs}
+    firsts_per_song = {song: 0 for song in songs}
+
+    for user_votes in category_votes.values():
+        voted_in_this_ballot = set()
+        for pos, num in enumerate(user_votes):
+            if 1 <= num <= len(songs):
+                song = songs[num - 1]
+                rank_val = pos + 1
+                ranks_per_song[song].append(rank_val)
+                voted_in_this_ballot.add(song)
+                if pos < len(ESC_POINTS):
+                    points_per_song[song] += ESC_POINTS[pos]
+                if rank_val == 1:
+                    firsts_per_song[song] += 1
+
+        if mode in ("m-2", "m-3") and category_votes:
+            for song in songs:
+                if song not in voted_in_this_ballot:
+                    ranks_per_song[song].append(fallback_rank)
+
+    results = []
+    for song in songs:
+        pts = points_per_song[song]
+        firsts = firsts_per_song[song]
+        r_list = ranks_per_song[song]
+
+        if mode == "m-2":
+            avg_val = (sum(r_list) / len(r_list)) if r_list else float(fallback_rank)
+            results.append((song, f"{avg_val:.2f}", (avg_val, -pts, -firsts)))
+        elif mode == "m-3":
+            if len(r_list) > 1:
+                mean_r = sum(r_list) / len(r_list)
+                variance = sum((x - mean_r) ** 2 for x in r_list) / len(r_list)
+                std_val = math.sqrt(variance)
+            else:
+                std_val = 0.0
+            avg_val = (sum(r_list) / len(r_list)) if r_list else float(fallback_rank)
+            results.append((song, f"{std_val:.2f}", (-std_val, avg_val, -pts)))
+        elif mode == "m-4":
+            results.append((song, f"{firsts}", (-firsts, -pts)))
+        else:
+            results.append((song, f"{pts}", (-pts, -firsts)))
+
+    results.sort(key=lambda item: item[2])
+    return [(song, val_str) for song, val_str, _ in results]
+
+
+def get_mode_label(mode: str) -> str:
+    mode = (mode or "m-1").lower()
+    return {
+        "m-1": "Points (m-1)",
+        "m-2": "Average Rank (m-2)",
+        "m-3": "Controversy / Std Dev (m-3)",
+        "m-4": "1st Places (m-4)",
+    }.get(mode, "Points (m-1)")
+
+
 def _format_entry_line(item: dict, show_meta: bool = False, bold_only_meta: bool = False) -> str:
     badge_raw = item.get("badge")
     if badge_raw is not None:
@@ -268,11 +340,6 @@ def _split_lines_into_field_blocks(
     bold_only_meta: bool = False,
     max_chars: int = 1000,
 ) -> list[tuple[str, str]]:
-    """
-    Suddivide una lista di elementi in blocchi da <= 1000 caratteri per rispettare
-    il limite di 1024 caratteri per field di Discord senza mai tagliare le scritte.
-    Restituisce una lista di tuple (nome_header, testo_valore).
-    """
     blocks = []
     current_lines = []
     current_len = 0
@@ -312,10 +379,6 @@ async def send_unified_embed(
     bold_only_meta: bool = False,
     two_columns: bool = True,
 ):
-    """
-    Invia UN SINGOLO messaggio con un Discord Embed largo (stile Eurovision Bot)
-    con colonne affiancate e senza alcun troncamento del testo.
-    """
     if not entries:
         return
 
@@ -878,10 +941,23 @@ async def submit(ctx, target: str, *args):
     )
 
 
-# 3. COMMAND: !global
+# 3. COMMAND: !global [target] [stage|mode] [mode]
 @bot.command(name="global", aliases=["top"])
-async def global_cmd(ctx, target: str, stage: str = None):
+async def global_cmd(ctx, target: str, arg1: str = None, arg2: str = None):
     data = load_json("data.json")
+
+    stage = None
+    mode = "m-1"
+    for extra in (arg1, arg2):
+        if extra:
+            low = extra.lower()
+            if low in VALID_MODES:
+                mode = low
+            elif re.match(r"^m-\d+$", low):
+                await ctx.send("❌ Invalid mode! Available modes: `m-1` (points), `m-2` (average rank), `m-3` (controversy / std dev), `m-4` (1st places).")
+                return
+            elif stage is None:
+                stage = low
 
     nf_info = resolve_nf_shortcut(data, target)
     if nf_info:
@@ -895,19 +971,18 @@ async def global_cmd(ctx, target: str, stage: str = None):
         nf_artist = nf_info.get("artist")
         base_title = nf_info["title"]
         sender_text = f" • by {nf_sender}" if nf_sender else ""
-        title_display = f"{base_title} • Global Leaderboard{sender_text}"
+        title_display = f"{base_title} • Global Leaderboard ({get_mode_label(mode)}){sender_text}"
     else:
         is_nf = False
         nf_artist = None
         edition = target.lower()
         if stage:
-            stage = stage.lower()
             db_key = f"{edition}_{stage}"
             songs = get_songs_for_edition_stage(data, edition, stage)
         else:
             db_key = edition
             songs = get_songs_for_edition_stage(data, edition, None)
-        title_display = f"{format_edition_name(db_key)} • Global Leaderboard"
+        title_display = f"{format_edition_name(db_key)} • Global Leaderboard ({get_mode_label(mode)})"
 
     if not songs:
         await ctx.send("❌ Edition or stage not found!")
@@ -918,31 +993,24 @@ async def global_cmd(ctx, target: str, stage: str = None):
         await ctx.send(f"📭 No one has voted for {title_display} yet.")
         return
 
-    scores = {song: 0 for song in songs}
-    for user_votes in category_votes.values():
-        for pos, num in enumerate(user_votes):
-            if pos < len(ESC_POINTS) and num <= len(songs):
-                voted_song = songs[num - 1]
-                scores[voted_song] += ESC_POINTS[pos]
-
-    sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+    sorted_ranking = compute_song_rankings(songs, category_votes, mode=mode)
     show_names = should_show_names(str(ctx.author.id))
 
     entries = []
-    for pos, (song, points) in enumerate(sorted_ranking, start=1):
+    for pos, (song, val_str) in enumerate(sorted_ranking, start=1):
         if is_nf:
             code = nf_info["country_code"]
             label = format_nf_song_entry(song, nf_artist)
         else:
             code, song_clean, sender = parse_song_entry(song)
             label = f"{song_clean} ({sender})" if (show_names and sender) else song_clean
-        entries.append({"rank": pos, "code": code, "label": label, "meta": str(points)})
+        entries.append({"rank": pos, "code": code, "label": label, "meta": val_str})
 
     await send_unified_embed(
         ctx,
         title_display,
         entries,
-        extra_footer=f"Voters: {len(category_votes)}",
+        extra_footer=f"Voters: {len(category_votes)} • {get_mode_label(mode)}",
         show_meta=True,
         bold_only_meta=True,
     )
@@ -1249,18 +1317,31 @@ async def clog_cmd(ctx, *, args: str = None):
         await ctx.send(embed=embeds[-1], view=view)
 
 
-# 4. COMMAND: !winners
+# 4. COMMAND: !winners [edition|mode] [mode]
 @bot.command(name="winners")
-async def winners(ctx, edition: str = None):
+async def winners(ctx, arg1: str = None, arg2: str = None):
     data = load_json("data.json")
     if not data:
         await ctx.send("📭 No editions available.")
         return
 
+    edition = None
+    mode = "m-1"
+    for item in (arg1, arg2):
+        if item:
+            low = item.lower()
+            if low in VALID_MODES:
+                mode = low
+            elif re.match(r"^m-\d+$", low):
+                await ctx.send("❌ Invalid mode! Available modes: `m-1` (points), `m-2` (average rank), `m-3` (controversy / std dev), `m-4` (1st places).")
+                return
+            elif edition is None:
+                edition = low
+
     show_names = should_show_names(str(ctx.author.id))
 
     if edition:
-        ed_key = edition.lower()
+        ed_key = edition
         nf_root = data.get("nf", {})
         ed_nfs = nf_root.get(ed_key)
 
@@ -1269,7 +1350,7 @@ async def winners(ctx, edition: str = None):
             return
 
         formatted_ed = format_edition_name(ed_key)
-        title_display = f"{formatted_ed} • National Final Winners"
+        title_display = f"{formatted_ed} • National Final Winners ({get_mode_label(mode)})"
 
         sorted_ed_nfs = sorted(
             ed_nfs.items(),
@@ -1315,21 +1396,15 @@ async def winners(ctx, edition: str = None):
                 category_votes = get_votes_for_key(f"nf_{ed_key}_{nf_country.lower()}")
 
             if category_votes and songs:
-                scores = {song: 0 for song in songs}
-                for user_votes in category_votes.values():
-                    for pos, num in enumerate(user_votes):
-                        if pos < len(ESC_POINTS) and num <= len(songs):
-                            scores[songs[num - 1]] += ESC_POINTS[pos]
-
-                sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+                sorted_ranking = compute_song_rankings(songs, category_votes, mode=mode)
                 if sorted_ranking:
-                    winner_song, winner_pts = sorted_ranking[0]
+                    winner_song, winner_val = sorted_ranking[0]
                     song_display = format_nf_song_entry(winner_song, nf_artist)
                     entries.append({
                         "rank": idx,
                         "code": nf_country.upper(),
                         "label": f"**{display_country_label}**{sender_suffix}: {song_display}",
-                        "meta": str(winner_pts),
+                        "meta": winner_val,
                     })
             else:
                 entries.append({
@@ -1339,7 +1414,14 @@ async def winners(ctx, edition: str = None):
                     "meta": "0",
                 })
 
-        await send_unified_embed(ctx, title_display, entries, show_meta=True, bold_only_meta=True)
+        await send_unified_embed(
+            ctx,
+            title_display,
+            entries,
+            extra_footer=get_mode_label(mode),
+            show_meta=True,
+            bold_only_meta=True,
+        )
         return
 
     entries = []
@@ -1360,16 +1442,10 @@ async def winners(ctx, edition: str = None):
             category_votes = get_votes_for_key(ed_name)
 
         if category_votes and songs:
-            scores = {song: 0 for song in songs}
-            for user_votes in category_votes.values():
-                for pos, num in enumerate(user_votes):
-                    if pos < len(ESC_POINTS) and num <= len(songs):
-                        scores[songs[num - 1]] += ESC_POINTS[pos]
-
-            sorted_ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+            sorted_ranking = compute_song_rankings(songs, category_votes, mode=mode)
             if sorted_ranking:
                 idx += 1
-                winner_song, winner_pts = sorted_ranking[0]
+                winner_song, winner_val = sorted_ranking[0]
                 code, song_clean, sender = parse_song_entry(winner_song)
                 formatted_edition_title = format_edition_name(ed_name)
                 sender_str = f" ({sender})" if (show_names and sender) else ""
@@ -1377,14 +1453,21 @@ async def winners(ctx, edition: str = None):
                     "rank": idx,
                     "code": code,
                     "label": f"**{formatted_edition_title}**: {song_clean}{sender_str}",
-                    "meta": str(winner_pts),
+                    "meta": winner_val,
                 })
 
     if not entries:
         await ctx.send("📭 No votes have been cast in any edition yet.")
         return
 
-    await send_unified_embed(ctx, "Globalvision • Winners", entries, show_meta=True, bold_only_meta=True)
+    await send_unified_embed(
+        ctx,
+        f"Globalvision • Winners ({get_mode_label(mode)})",
+        entries,
+        extra_footer=get_mode_label(mode),
+        show_meta=True,
+        bold_only_meta=True,
+    )
 
 
 # 5. COMMAND: !pwinners (!pwinners [user] or !pwinners gsc1 [user])
