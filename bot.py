@@ -234,7 +234,7 @@ def format_nf_song_entry(song_entry: str, default_artist: str = None) -> str:
     return song_clean
 
 
-def _format_entry_line(item: dict, show_meta: bool = False) -> str:
+def _format_entry_line(item: dict, show_meta: bool = False, bold_only_meta: bool = False) -> str:
     badge_raw = item.get("badge")
     if badge_raw is not None:
         badge = f"`{badge_raw}`"
@@ -252,21 +252,34 @@ def _format_entry_line(item: dict, show_meta: bool = False) -> str:
     line = " ".join(prefix_parts)
 
     if show_meta and meta:
-        line += f" — **{meta}**"
+        if bold_only_meta:
+            line += f" **{meta}**"
+        else:
+            line += f" — **{meta}**"
     elif meta and item.get("force_meta"):
         line += f" — {meta}"
 
     return line
 
 
-def _split_lines_into_field_blocks(items: list[dict], show_meta: bool = False, max_chars: int = 1000) -> list[tuple[str, str]]:
+def _split_lines_into_field_blocks(
+    items: list[dict],
+    show_meta: bool = False,
+    bold_only_meta: bool = False,
+    max_chars: int = 1000,
+) -> list[tuple[str, str]]:
+    """
+    Suddivide una lista di elementi in blocchi da <= 1000 caratteri per rispettare
+    il limite di 1024 caratteri per field di Discord senza mai tagliare le scritte.
+    Restituisce una lista di tuple (nome_header, testo_valore).
+    """
     blocks = []
     current_lines = []
     current_len = 0
     block_start_idx = 0
 
     for idx, item in enumerate(items):
-        line = _format_entry_line(item, show_meta=show_meta)
+        line = _format_entry_line(item, show_meta=show_meta, bold_only_meta=bold_only_meta)
         line_len = len(line) + 1
         if current_lines and (current_len + line_len > max_chars):
             start_lbl = items[block_start_idx].get("range_label") or str(items[block_start_idx].get("rank", block_start_idx + 1))
@@ -296,8 +309,13 @@ async def send_unified_embed(
     target_user=None,
     extra_footer: str = "",
     show_meta: bool = False,
+    bold_only_meta: bool = False,
     two_columns: bool = True,
 ):
+    """
+    Invia UN SINGOLO messaggio con un Discord Embed largo (stile Eurovision Bot)
+    con colonne affiancate e senza alcun troncamento del testo.
+    """
     if not entries:
         return
 
@@ -311,7 +329,7 @@ async def send_unified_embed(
     )
 
     if not two_columns or len(entries) <= 4:
-        blocks = _split_lines_into_field_blocks(entries, show_meta=show_meta)
+        blocks = _split_lines_into_field_blocks(entries, show_meta=show_meta, bold_only_meta=bold_only_meta)
         for header, val in blocks:
             embed.add_field(name=header, value=val, inline=False)
     else:
@@ -319,8 +337,8 @@ async def send_unified_embed(
         left_items = entries[:mid]
         right_items = entries[mid:]
 
-        left_blocks = _split_lines_into_field_blocks(left_items, show_meta=show_meta)
-        right_blocks = _split_lines_into_field_blocks(right_items, show_meta=show_meta)
+        left_blocks = _split_lines_into_field_blocks(left_items, show_meta=show_meta, bold_only_meta=bold_only_meta)
+        right_blocks = _split_lines_into_field_blocks(right_items, show_meta=show_meta, bold_only_meta=bold_only_meta)
 
         max_rows = max(len(left_blocks), len(right_blocks))
         for r in range(max_rows):
@@ -356,7 +374,7 @@ class ClogPaginationView(discord.ui.View):
         super().__init__(timeout=timeout)
         self.embeds = embeds
         self.author_id = author_id
-        self.current_page = len(embeds) - 1  # Mostra di default l'ultima pagina (come lo screenshot 1997-2026)
+        self.current_page = len(embeds) - 1
 
         for idx, label in enumerate(labels):
             style = discord.ButtonStyle.primary if idx == self.current_page else discord.ButtonStyle.secondary
@@ -918,7 +936,7 @@ async def global_cmd(ctx, target: str, stage: str = None):
         else:
             code, song_clean, sender = parse_song_entry(song)
             label = f"{song_clean} ({sender})" if (show_names and sender) else song_clean
-        entries.append({"rank": pos, "code": code, "label": label, "meta": f"{points} pts"})
+        entries.append({"rank": pos, "code": code, "label": label, "meta": str(points)})
 
     await send_unified_embed(
         ctx,
@@ -926,6 +944,7 @@ async def global_cmd(ctx, target: str, stage: str = None):
         entries,
         extra_footer=f"Voters: {len(category_votes)}",
         show_meta=True,
+        bold_only_meta=True,
     )
 
 
@@ -1047,7 +1066,7 @@ async def bias_cmd(ctx, *, args: str = None):
     )
 
 
-# 3c. COMMAND: !clog (Identico allo screenshot: single column, ordinals, medals, summary & buttons)
+# 3c. COMMAND: !clog
 @bot.command(name="clog")
 async def clog_cmd(ctx, *, args: str = None):
     if not args:
@@ -1310,17 +1329,17 @@ async def winners(ctx, edition: str = None):
                         "rank": idx,
                         "code": nf_country.upper(),
                         "label": f"**{display_country_label}**{sender_suffix}: {song_display}",
-                        "meta": f"{winner_pts} pts",
+                        "meta": str(winner_pts),
                     })
             else:
                 entries.append({
                     "rank": idx,
                     "code": nf_country.upper(),
                     "label": f"**{display_country_label}**{sender_suffix}: *No votes*",
-                    "meta": "0 pts",
+                    "meta": "0",
                 })
 
-        await send_unified_embed(ctx, title_display, entries, show_meta=True)
+        await send_unified_embed(ctx, title_display, entries, show_meta=True, bold_only_meta=True)
         return
 
     entries = []
@@ -1358,14 +1377,14 @@ async def winners(ctx, edition: str = None):
                     "rank": idx,
                     "code": code,
                     "label": f"**{formatted_edition_title}**: {song_clean}{sender_str}",
-                    "meta": f"{winner_pts} pts",
+                    "meta": str(winner_pts),
                 })
 
     if not entries:
         await ctx.send("📭 No votes have been cast in any edition yet.")
         return
 
-    await send_unified_embed(ctx, "Globalvision • Winners", entries, show_meta=True)
+    await send_unified_embed(ctx, "Globalvision • Winners", entries, show_meta=True, bold_only_meta=True)
 
 
 # 5. COMMAND: !pwinners (!pwinners [user] or !pwinners gsc1 [user])
