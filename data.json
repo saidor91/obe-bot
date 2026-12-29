@@ -824,6 +824,43 @@
             "cmx - Måns Zelmerlöw - Cara Mia"
           ]
         }
+      },
+      "RO": {
+        "name": "Vocea Selecției 1",
+        "sender": "Andrei",
+        "rounds": {
+          "sf1": [
+            "dgx - F.Charm, LIGIA - 30 De Grade",
+            "ana - Dora Gaitanovici - Ana",
+            "sdb - Florian Rus, MIRA - Strazile din București",
+            "hea - Alexandra Căpitănescu - HEAT",
+            "tim - Feli - Timpul",
+            "yyx - Armin Nicoara, Claudia Puican - Yali Yali",
+            "imx - Antonia - Iubirea Mea"
+          ],
+          "sf2": [
+            "pcs - Alexia - Plouă cu șervețele",
+            "nsx - HVNDS & NOSFE - Nu Știi",
+            "bmx - ILINCA, Gadjo Dilo - Balkan Mama",
+            "aud - Marko Glass - Audemars",
+            "hab - Bogdan DLP - Habibi",
+            "sfx - Smiley, Juno - Scumpă foc",
+            "pan - Matteo - Panama"
+          ],
+          "final": [
+            "dgx - F.Charm, LIGIA - 30 De Grade",
+            "ana - Dora Gaitanovici - Ana",
+            "hea - Alexandra Căpitănescu - HEAT",
+            "yyx - Armin Nicoara, Claudia Puican - Yali Yali",
+            "imx - Antonia - Iubirea Mea",
+            "pcs - Alexia - Plouă cu șervețele",
+            "nsx - HVNDS & NOSFE - Nu Știi",
+            "bmx - ILINCA, Gadjo Dilo - Balkan Mama",
+            "hab - Bogdan DLP - Habibi",
+            "pan - Matteo - Panama",
+            "cnn - Delia, Carla's Dreams - Cum ne noi"
+          ]
+        }
       }
     }
   }
