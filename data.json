@@ -861,6 +861,18 @@
             "cnn - Delia, Carla's Dreams - Cum ne noi"
           ]
         }
+      },
+      "FR": {
+        "name": "Une chanson pour tout le monde",
+        "sender": "Sherb",
+        "songs": [
+          "lox - Solann - Les Ogres",
+          "jnp - Lenaïg - Je ne pense qu’à ça [Rock Version]",
+          "qui - Ouidad - Quitte",
+          "obx - Pomme - On brûlera",
+          "pcx - Yoa - Princesse chaos",
+          "ldf - Suzane - Lendemain de fête"
+        ]
       }
     }
   }
