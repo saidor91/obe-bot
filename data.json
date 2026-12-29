@@ -863,7 +863,7 @@
         }
       },
       "FR": {
-        "name": "Une chanson pour tout le monde",
+        "name": "Une chanson pour tout le monde 1",
         "sender": "Sherb",
         "songs": [
           "lox - Solann - Les Ogres",
@@ -873,7 +873,16 @@
           "pcx - Yoa - Princesse chaos",
           "ldf - Suzane - Lendemain de fête"
         ]
+      },
+      "AU": {
+        "name": "Australia National Final 1",
+        "sender": "Dario",
+        "songs": [
+          "dlb - Woodes – Don't Look Back",
+          "sha - CXLOE – Shapeshifter",
+          "ntx - Lastlings – No Time"
+        ]
       }
     }
   }
-} 
+}
