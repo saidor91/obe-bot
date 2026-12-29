@@ -449,7 +449,34 @@
       "vn - :flag_vn: Mochiii - Em Chỉ Sợ Ngày Mai (Merry)"
     ]
   },
-  "nf": {
+   "gscxmas": [
+  "IT - Nanowar Of Steel - Valhalleluja (Andrea)",
+  "PL - Sabadu - A very Polish Christmas (Leo)",
+  "AM - Silva Hakobyan - Amanor e (Al)",
+  "UA - Хор Верьовки - Щедрик (Bej)",
+  "SK - Tublatanka - Poďme bratia do Betlehema (Audicesian)",
+  "FO - The Raveonettes - The Christmas song (Sherb)",
+  "KR - LISA - Christmas came early (Igor)",
+  "EE - Marianne Leibur & Janno Trump Clarity Ensemble - Joulurahu (Maast)",
+  "US - Ice Nine Kills - Jingle bells (Gabri)",
+  "UK - The Snowman - Walking In The Air (Zak)",
+  "MT - Domenico Bini - IL NATALE E' ALLE PORTE (Saidor)",
+  "SE - Björnzone - A Christmas Song (Minus)",
+  "CZ - Michal Hrůza - Sněhulák (Vanilka)",
+  "NO - Freddy Kalas - Hey Ho (Adde)",
+  "JP - Saki Fujita - Merry Christmas (Beni)",
+  "AL - Ava Max - Christmas wonderland (Diyar)",
+  "SM - Alicia - A natale puoi (Tellus)",
+  "MC - La Compagnie Créole - Bons baisers de Fort-de-France (Alex)",
+  "RO - INNA - I NeedYou For Christmas (Andrei)",
+  "NL - Opgenkonkerd, Offensief & HET POMPSTATION - Jingle Bells [Sneeuw op die Sleutel] (Josef)",
+  "CN - 1119 - 福气马上来 (Stargazer)",
+  "AT - Teya & Salena - Ho ho ho (Richi)",
+  "NG - Morehouse College Glee Club - Betelehemu (Nebujoosta)",
+  "CY - Michalis Hatzgiannis - Hristougenna ise esi (Crow)",
+  "TH - BALLCHON & Earth Yamamoto - เอเวอร์รี่ติง จิงเกอเบล (Ruby)"
+  ]
+"nf": {
     "gsc1": {
       "SK": {
         "name": "Hlas za Slovensko 4",
@@ -800,4 +827,4 @@
       }
     }
   }
-}
+} 
