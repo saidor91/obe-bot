@@ -237,14 +237,6 @@ def format_nf_song_entry(song_entry: str, default_artist: str = None) -> str:
 
 
 def compute_song_rankings(songs: list, category_votes: dict, mode: str = "m-1"):
-    """
-    Computes rankings for a list of songs given votes dict {user_id: [1-based song indices]}.
-    Returns a sorted list of tuples: (song, display_value_str).
-    - m-1: total points (descending)
-    - m-2: average rank (ascending)
-    - m-3: standard deviation of ranks (descending: most controversial to least controversial)
-    - m-4: count of 1st-place votes (descending)
-    """
     mode = (mode or "m-1").lower()
     fallback_rank = len(songs) + 1
     ranks_per_song = {song: [] for song in songs}
@@ -725,6 +717,7 @@ async def codes(ctx, target: str = None, stage: str = None):
             entries,
             extra_footer=f"Total: {len(songs)} (Alphabetical by title)",
             show_meta=False,
+            two_columns=False,
         )
         return
 
@@ -790,6 +783,7 @@ async def codes(ctx, target: str = None, stage: str = None):
         entries,
         extra_footer=f"Total: {len(sorted_songs)} (Alphabetical)",
         show_meta=False,
+        two_columns=False,
     )
 
 
