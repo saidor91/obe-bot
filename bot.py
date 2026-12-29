@@ -129,6 +129,8 @@ def format_edition_name(raw_key: str) -> str:
 
     if "duos" in ed_raw:
         formatted = "Globalvision Duos"
+    elif "xmas" in ed_raw:
+        formatted = "Globalvision Xmas"
     else:
         match = re.search(r"\d+", ed_raw)
         ed_num = match.group() if match else ed_raw.upper()
@@ -145,6 +147,8 @@ def format_edition_badge(raw_key: str) -> str:
     ed_raw = raw_key.split("_")[0].lower()
     if "duos" in ed_raw:
         return "DUOS"
+    if "xmas" in ed_raw:
+        return "XMAS"
     match = re.search(r"\d+", ed_raw)
     if match:
         return match.group()
