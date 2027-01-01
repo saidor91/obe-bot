@@ -4,6 +4,7 @@ import json
 import math
 import os
 import re
+import statistics
 import unicodedata
 import threading
 from datetime import datetime, timezone
@@ -40,9 +41,11 @@ client = MongoClient(MONGO_URI)
 db = client["globalvision_db"]
 votes_collection = db["votes"]
 settings_collection = db["settings"]
+links_collection = db["entry_links"]
 
 ESC_POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1]
 EMBED_ACCENT_COLOR = 0xFF2A85
+ENTRY_ACCENT_COLOR = 0x1DB954
 CLOG_ACCENT_COLOR = 0x1DB954
 VALID_MODES = {"m-1", "m-2", "m-3", "m-4"}
 
@@ -165,8 +168,15 @@ def normalize_text(text: str) -> str:
 
 
 def parse_song_entry(song_entry: str):
-    code = song_entry[:2].upper()
-    rest = song_entry[2:].strip()
+    raw = str(song_entry).strip()
+    inline_url = None
+    url_match = re.search(r"(?:\s*\|\s*|\s+)(https?://\S+)\s*$", raw, flags=re.I)
+    if url_match:
+        inline_url = url_match.group(1).strip()
+        raw = raw[: url_match.start()].strip()
+
+    code = raw[:2].upper()
+    rest = raw[2:].strip()
 
     rest = re.sub(r"[-–—]?\s*flag_[a-z]{2}\s*[:\-]?\s*", "", rest, flags=re.I)
     rest = rest.lstrip(" -:–—")
@@ -177,7 +187,7 @@ def parse_song_entry(song_entry: str):
         sender = match.group(1).strip()
         rest = rest[: match.start()].strip()
 
-    return code, rest, sender
+    return code, rest, sender, inline_url
 
 
 def parse_nf_song_entry(song_entry: str):
@@ -224,7 +234,7 @@ def should_show_names(user_id: str) -> bool:
 
 
 def format_song_with_flag(song_entry: str, show_names: bool = False, default_sender: str = None) -> str:
-    code, song_clean, sender = parse_song_entry(song_entry)
+    code, song_clean, sender, _ = parse_song_entry(song_entry)
     effective_sender = sender or default_sender
     country_display = get_country_display(code)
     base = f"{country_display} - {song_clean}"
@@ -238,6 +248,45 @@ def format_nf_song_entry(song_entry: str, default_artist: str = None) -> str:
     if default_artist:
         return f"{default_artist} - {song_clean}"
     return song_clean
+
+
+def get_entry_link(data: dict, edition: str, stage: str | None, country_code: str, inline_url: str | None = None) -> str | None:
+    if inline_url and re.match(r"^https?://", inline_url, flags=re.I):
+        return inline_url
+
+    db_key = f"{edition}_{stage}" if stage else edition
+    code_low = country_code.lower()
+
+    # 1. Check MongoDB links collection
+    mongo_doc = links_collection.find_one({"category": db_key})
+    if mongo_doc and isinstance(mongo_doc.get("links"), dict):
+        url = mongo_doc["links"].get(code_low) or mongo_doc["links"].get(country_code.upper())
+        if url and re.match(r"^https?://", str(url).strip(), flags=re.I):
+            return str(url).strip()
+
+    if stage and edition in data:
+        base_doc = links_collection.find_one({"category": edition})
+        if base_doc and isinstance(base_doc.get("links"), dict):
+            url = base_doc["links"].get(code_low) or base_doc["links"].get(country_code.upper())
+            if url and re.match(r"^https?://", str(url).strip(), flags=re.I):
+                return str(url).strip()
+
+    # 2. Check data.json optional link dicts ("links", "song_links", "urls")
+    ed_data = data.get(edition)
+    if isinstance(ed_data, dict):
+        for link_key in ("links", "song_links", "urls"):
+            links_obj = ed_data.get(link_key)
+            if isinstance(links_obj, dict):
+                if stage and isinstance(links_obj.get(stage), dict):
+                    stage_map = links_obj[stage]
+                    url = stage_map.get(code_low) or stage_map.get(country_code.upper())
+                    if url and re.match(r"^https?://", str(url).strip(), flags=re.I):
+                        return str(url).strip()
+                url = links_obj.get(code_low) or links_obj.get(country_code.upper())
+                if url and re.match(r"^https?://", str(url).strip(), flags=re.I):
+                    return str(url).strip()
+
+    return None
 
 
 def compute_song_rankings(songs: list, category_votes: dict, mode: str = "m-1"):
@@ -492,11 +541,14 @@ def get_songs_for_edition_stage(data, edition, stage=None):
     if isinstance(ed_data, dict):
         if stage:
             stage = stage.lower()
-            return ed_data.get(stage)
+            val = ed_data.get(stage)
+            return val if isinstance(val, list) else None
         else:
             unique_songs = []
             seen = set()
             for s_list in ed_data.values():
+                if not isinstance(s_list, list):
+                    continue
                 for song in s_list:
                     if song not in seen:
                         seen.add(song)
@@ -683,6 +735,40 @@ async def not_cmd(ctx, *args):
         await ctx.send("❌ Unrecognized command.")
 
 
+@bot.command(name="setlink")
+async def setlink_cmd(ctx, edition: str, arg2: str, arg3: str = None):
+    if arg3:
+        stage = arg2.lower()
+        country_code = arg3.upper()
+    else:
+        stage = None
+        country_code = arg2.upper()
+
+    if len(country_code) != 2 or not country_code.isalpha():
+        await ctx.send("❌ Invalid country code. Usage: `!setlink gsc1 it https://...` or `!setlink gsc4 final it https://...`")
+        return
+
+    if not ctx.message.attachments and not (ctx.message.content):
+        await ctx.send("❌ Please provide a valid `http://` or `https://` URL.")
+        return
+
+    url_match = re.search(r"(https?://\S+)", ctx.message.content)
+    if not url_match:
+        await ctx.send("❌ Please provide a valid `http://` or `https://` URL.")
+        return
+
+    url = url_match.group(1).strip(">")
+    ed_key = edition.lower()
+    db_key = f"{ed_key}_{stage}" if stage else ed_key
+
+    links_collection.update_one(
+        {"category": db_key},
+        {"$set": {f"links.{country_code.lower()}": url}},
+        upsert=True,
+    )
+    await ctx.send(f"✅ Saved link for **{format_edition_name(db_key)}** — {get_flag_emoji(country_code)} `{country_code}`.")
+
+
 # 1. COMMAND: !codes [edition] or !codes se1 / se1-h1
 @bot.command(name="codes")
 async def codes(ctx, target: str = None, stage: str = None):
@@ -736,7 +822,7 @@ async def codes(ctx, target: str = None, stage: str = None):
         stage = stage.lower()
         if isinstance(ed_data, dict):
             if stage not in ed_data:
-                stages = ", ".join(ed_data.keys())
+                stages = ", ".join(k for k, v in ed_data.items() if isinstance(v, list))
                 await ctx.send(f"❌ Stage not found! Available stages for `{edition}`: `{stages}`.")
                 return
             songs = ed_data[stage]
@@ -749,6 +835,8 @@ async def codes(ctx, target: str = None, stage: str = None):
             unique_songs = []
             seen = set()
             for s_list in ed_data.values():
+                if not isinstance(s_list, list):
+                    continue
                 for song in s_list:
                     if song not in seen:
                         seen.add(song)
@@ -760,7 +848,7 @@ async def codes(ctx, target: str = None, stage: str = None):
             raw_key_name = edition
 
     def get_sort_key(song_entry):
-        code, _, _ = parse_song_entry(song_entry)
+        code, _, _, _ = parse_song_entry(song_entry)
         return COUNTRY_NAMES.get(code, code)
 
     sorted_songs = sorted(songs, key=get_sort_key)
@@ -769,7 +857,7 @@ async def codes(ctx, target: str = None, stage: str = None):
 
     entries = []
     for idx, song in enumerate(sorted_songs, start=1):
-        code, song_clean, sender = parse_song_entry(song)
+        code, song_clean, sender, _ = parse_song_entry(song)
         country_name = COUNTRY_NAMES.get(code, code)
         label = f"**{country_name}** - {song_clean}"
         if show_names and sender:
@@ -827,7 +915,7 @@ async def submit(ctx, target: str, *args):
             return
 
         ed_data = data[edition]
-        possible_stages = list(ed_data.keys()) if isinstance(ed_data, dict) else []
+        possible_stages = [k for k, v in ed_data.items() if isinstance(v, list)] if isinstance(ed_data, dict) else []
 
         if args and possible_stages and args[0].lower() in possible_stages:
             stage = args[0].lower()
@@ -874,6 +962,8 @@ async def submit(ctx, target: str, *args):
 
     if not is_nf and isinstance(ed_data, dict) and stage is None:
         for s_name, s_songs in ed_data.items():
+            if not isinstance(s_songs, list):
+                continue
             sub_key = f"{edition}_{s_name}"
             sub_code_to_index = {song[:2].lower(): idx for idx, song in enumerate(s_songs)}
             sub_numbers = []
@@ -925,7 +1015,7 @@ async def submit(ctx, target: str, *args):
                 code = nf_info["country_code"]
                 label = format_nf_song_entry(raw_song, nf_artist)
             else:
-                code, song_clean, sender = parse_song_entry(raw_song)
+                code, song_clean, sender, _ = parse_song_entry(raw_song)
                 label = f"{song_clean} ({sender})" if (show_names and sender) else song_clean
             entries.append({"rank": pos + 1, "code": code, "label": label, "meta": f"{points} pts"})
 
@@ -1000,7 +1090,7 @@ async def global_cmd(ctx, target: str, arg1: str = None, arg2: str = None):
             code = nf_info["country_code"]
             label = format_nf_song_entry(song, nf_artist)
         else:
-            code, song_clean, sender = parse_song_entry(song)
+            code, song_clean, sender, _ = parse_song_entry(song)
             label = f"{song_clean} ({sender})" if (show_names and sender) else song_clean
         entries.append({"rank": pos, "code": code, "label": label, "meta": val_str})
 
@@ -1072,7 +1162,7 @@ async def bias_cmd(ctx, *, args: str = None):
             for rank_idx, num in enumerate(user_numbers):
                 if num <= len(songs):
                     song_entry = songs[num - 1]
-                    code, _, sender_str = parse_song_entry(song_entry)
+                    code, _, sender_str, _ = parse_song_entry(song_entry)
                     pct = 100.0 * (total_songs - 1 - rank_idx) / (total_songs - 1)
 
                     if mode == "country":
@@ -1223,7 +1313,7 @@ async def clog_cmd(ctx, *, args: str = None):
         total_songs = len(songs)
 
         for global_idx, song_entry in enumerate(songs):
-            code, song_clean, sender_str = parse_song_entry(song_entry)
+            code, song_clean, sender_str, _ = parse_song_entry(song_entry)
 
             matched = False
             if mode == "country":
@@ -1313,6 +1403,174 @@ async def clog_cmd(ctx, *, args: str = None):
     else:
         view = ClogPaginationView(embeds=embeds, labels=button_labels, author_id=ctx.author.id)
         await ctx.send(embed=embeds[-1], view=view)
+
+
+# 3d. COMMAND: !entry gscxx codicenazione [stage]
+@bot.command(name="entry")
+async def entry_cmd(ctx, edition: str, country_code: str, stage: str = None):
+    data = load_json("data.json")
+    ed_key = edition.lower()
+    code_target = country_code.upper()
+    if code_target == "UK":
+        code_target = "GB"
+
+    if ed_key not in data or ed_key == "nf":
+        await ctx.send("❌ Edition not found!")
+        return
+
+    ed_data = data[ed_key]
+    active_stage = stage.lower() if stage else None
+
+    if active_stage:
+        db_key = f"{ed_key}_{active_stage}"
+        songs = get_songs_for_edition_stage(data, ed_key, active_stage)
+    else:
+        db_key = ed_key
+        songs = get_songs_for_edition_stage(data, ed_key, None)
+
+    if not songs:
+        await ctx.send("❌ Edition or stage not found!")
+        return
+
+    # Find matching song index (1-based)
+    matched_idx = None
+    matched_song_raw = None
+    for idx, s in enumerate(songs, start=1):
+        c_code, _, _, _ = parse_song_entry(s)
+        norm_c = "GB" if c_code == "UK" else c_code
+        if norm_c == code_target or c_code == country_code.upper():
+            matched_idx = idx
+            matched_song_raw = s
+            break
+
+    if matched_idx is None or matched_song_raw is None:
+        await ctx.send(f"❌ No entry found for `{country_code.upper()}` in **{format_edition_name(db_key)}**.")
+        return
+
+    _, song_clean, _, inline_url = parse_song_entry(matched_song_raw)
+    country_name = COUNTRY_NAMES.get(code_target, COUNTRY_NAMES.get(country_code.upper(), country_code.upper()))
+    entry_url = get_entry_link(data, ed_key, active_stage, code_target, inline_url=inline_url)
+
+    category_votes = get_votes_for_key(db_key)
+    if not category_votes and isinstance(ed_data, dict) and not active_stage and "final" in ed_data:
+        db_key = f"{ed_key}_final"
+        songs = get_songs_for_edition_stage(data, ed_key, "final") or songs
+        category_votes = get_votes_for_key(db_key)
+        for idx, s in enumerate(songs, start=1):
+            c_code, _, _, _ = parse_song_entry(s)
+            norm_c = "GB" if c_code == "UK" else c_code
+            if norm_c == code_target or c_code == country_code.upper():
+                matched_idx = idx
+                matched_song_raw = s
+                _, song_clean, _, inline_url = parse_song_entry(s)
+                if not entry_url:
+                    entry_url = get_entry_link(data, ed_key, "final", code_target, inline_url=inline_url)
+                break
+
+    total_entries = len(songs)
+    fallback_rank = total_entries + 1
+
+    # Compute per-song stats across all voters in category_votes
+    ranks_by_song = {i: [] for i in range(1, total_entries + 1)}
+    pts_by_song = {i: 0 for i in range(1, total_entries + 1)}
+    user_ranks_for_target = []  # list of (user_id, rank_pos)
+
+    for uid, ballot in category_votes.items():
+        voted_set = set()
+        for pos, num in enumerate(ballot):
+            if 1 <= num <= total_entries:
+                r_val = pos + 1
+                ranks_by_song[num].append(r_val)
+                voted_set.add(num)
+                if pos < len(ESC_POINTS):
+                    pts_by_song[num] += ESC_POINTS[pos]
+                if num == matched_idx:
+                    user_ranks_for_target.append((uid, r_val))
+        for s_idx in range(1, total_entries + 1):
+            if s_idx not in voted_set:
+                ranks_by_song[s_idx].append(fallback_rank)
+
+    # Mean & std dev for target song
+    target_ranks = ranks_by_song.get(matched_idx, [])
+    if target_ranks:
+        mean_pos = sum(target_ranks) / len(target_ranks)
+        median_pos = statistics.median(target_ranks)
+        std_pos = math.sqrt(sum((x - mean_pos) ** 2 for x in target_ranks) / len(target_ranks)) if len(target_ranks) > 1 else 0.0
+    else:
+        mean_pos = float(fallback_rank)
+        median_pos = float(fallback_rank)
+        std_pos = 0.0
+
+    # Mean position rank among all entries (1 = lowest average)
+    mean_ranking_order = sorted(
+        range(1, total_entries + 1),
+        key=lambda i: ((sum(ranks_by_song[i]) / len(ranks_by_song[i])) if ranks_by_song[i] else float(fallback_rank), -pts_by_song[i]),
+    )
+    mean_rank_place = mean_ranking_order.index(matched_idx) + 1
+
+    # ESC points rank among all entries (1 = highest points)
+    esc_ranking_order = sorted(
+        range(1, total_entries + 1),
+        key=lambda i: (-pts_by_song[i], (sum(ranks_by_song[i]) / len(ranks_by_song[i])) if ranks_by_song[i] else float(fallback_rank)),
+    )
+    esc_rank_place = esc_ranking_order.index(matched_idx) + 1
+    target_pts = pts_by_song.get(matched_idx, 0)
+
+    # Top 5 and Bottom 5 users on this server
+    sorted_by_high = sorted(user_ranks_for_target, key=lambda x: x[1])
+    sorted_by_low = sorted(user_ranks_for_target, key=lambda x: x[1], reverse=True)
+
+    top_5 = sorted_by_high[:5]
+    bottom_5 = sorted_by_low[:5]
+
+    top_5_str = ", ".join(f"<@{uid}> {get_ordinal(r)}" for uid, r in top_5) if top_5 else "No votes yet"
+    bottom_5_str = ", ".join(f"<@{uid}> {get_ordinal(r)}" for uid, r in bottom_5) if bottom_5 else "No votes yet"
+
+    title_text = f"{song_clean} ({country_name})"[:256]
+    embed = discord.Embed(
+        title=title_text,
+        url=entry_url if entry_url else discord.Embed.Empty,
+        description=f"{format_edition_name(db_key)} • Entry ranking performance.",
+        color=ENTRY_ACCENT_COLOR,
+    )
+
+    thumb_url = get_flag_thumbnail_url(code_target)
+    if thumb_url:
+        embed.set_thumbnail(url=thumb_url)
+
+    embed.add_field(
+        name="Mean position",
+        value=f"**{get_ordinal(mean_rank_place)}** out of {total_entries}\n{mean_pos:.2f} (σ {std_pos:.2f})",
+        inline=True,
+    )
+    embed.add_field(
+        name="ESC point system",
+        value=f"**{get_ordinal(esc_rank_place)}** out of {total_entries}\n{target_pts} points",
+        inline=True,
+    )
+    embed.add_field(
+        name="Median position",
+        value=f"{get_ordinal(int(round(median_pos)))}",
+        inline=True,
+    )
+
+    embed.add_field(
+        name="Top 5 users on this server",
+        value=top_5_str,
+        inline=False,
+    )
+    embed.add_field(
+        name="Bottom 5 users on this server",
+        value=bottom_5_str,
+        inline=False,
+    )
+
+    footer_text = f"Generated using {len(category_votes)} valid rankings."
+    if not entry_url:
+        footer_text += " • No link set (use !setlink)"
+    embed.set_footer(text=footer_text)
+
+    await ctx.send(embed=embed)
 
 
 # 4. COMMAND: !winners [edition|mode] [mode]
@@ -1444,7 +1702,7 @@ async def winners(ctx, arg1: str = None, arg2: str = None):
             if sorted_ranking:
                 idx += 1
                 winner_song, winner_val = sorted_ranking[0]
-                code, song_clean, sender = parse_song_entry(winner_song)
+                code, song_clean, sender, _ = parse_song_entry(winner_song)
                 formatted_edition_title = format_edition_name(ed_name)
                 sender_str = f" ({sender})" if (show_names and sender) else ""
                 entries.append({
@@ -1602,7 +1860,7 @@ async def pwinners(ctx, *, args: str = None):
                 top_song_num = user_numbers[0]
                 if top_song_num <= len(songs):
                     idx += 1
-                    code, song_clean, sender = parse_song_entry(songs[top_song_num - 1])
+                    code, song_clean, sender, _ = parse_song_entry(songs[top_song_num - 1])
                     formatted_edition_title = format_edition_name(edition)
                     sender_str = f" ({sender})" if (show_names and sender) else ""
                     entries.append({
@@ -1653,7 +1911,7 @@ async def view_edition(ctx, target: str, *args):
             return
 
         ed_data = data[edition]
-        possible_stages = list(ed_data.keys()) if isinstance(ed_data, dict) else []
+        possible_stages = [k for k, v in ed_data.items() if isinstance(v, list)] if isinstance(ed_data, dict) else []
 
         stage = None
         user_query = None
@@ -1707,7 +1965,7 @@ async def view_edition(ctx, target: str, *args):
                 code = nf_info["country_code"]
                 label = format_nf_song_entry(raw_song, nf_artist)
             else:
-                code, song_clean, sender = parse_song_entry(raw_song)
+                code, song_clean, sender, _ = parse_song_entry(raw_song)
                 label = f"{song_clean} ({sender})" if (show_names and sender) else song_clean
             entries.append({"rank": pos + 1, "code": code, "label": label, "meta": f"{points} pts"})
 
